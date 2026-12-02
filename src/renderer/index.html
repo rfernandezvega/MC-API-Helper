@@ -1363,6 +1363,7 @@
 						<h4>Lista de Usuarios</h4>
 						<ul>
 							<li>Muestra Nombre (ID), UserName, si es API User, Último Login, Estado (activo/inactivo) y Roles. Columnas ordenables.</li>
+							<li>Los usuarios se recuperan siempre desde la BU principal del cliente, porque se gestionan a nivel Enterprise. Así la lista sale también estando en una BU hija, y "Ver actividad" consulta lo que el usuario ha hecho en la BU activa.</li>
 							<li>Filtros por nombre, por estado y por roles (selector múltiple).</li>
 							<li><b>Descargar Usuarios</b> — Exporta en CSV los usuarios visibles.</li>
 						</ul>
@@ -1377,10 +1378,11 @@
 
 						<h4>Ver actividad</h4>
 						<ul>
-							<li>Se activa al seleccionar <b>un único usuario</b>. Abre una vista con lo que ese usuario ha creado o modificado en la BU activa en el periodo elegido (30, 90, 180 días o último año). Al abrirse no consulta nada: se elige el periodo y se pulsa <b>Consultar</b> (también para repetir con otro periodo). <b>Atrás</b> vuelve a la lista de usuarios.</li>
+							<li>Se activa al seleccionar <b>un único usuario</b>. Abre una vista con lo que ese usuario ha creado o modificado en la BU activa en el periodo elegido (30, 90, 180 días o último año). Al abrirse no consulta nada: se elige el periodo y se pulsa <b>Consultar</b> (también para repetir con otro periodo). <b>Descargar</b> genera un CSV de la pestaña actual o de todas las que tienen registros (en un único fichero, una tabla detrás de otra). <b>Atrás</b> vuelve a la lista de usuarios; si después se abre de nuevo la actividad del mismo usuario, se conservan los resultados. Se vacían al consultar otro usuario o al cambiar de cliente o BU.</li>
 							<li><b>Contenidos/Landings</b> — Assets de Content Builder (emails, bloques, SMS, push, Cloud Pages...) con la ruta completa de su carpeta. Se pide a la API filtrar por usuario; si no lo acepta, se buscan los modificados en el periodo y se filtran en la app.</li>
-							<li><b>Actividades</b> — Data Extracts creados o modificados por el usuario (la única actividad cuya API indica el autor) y, además, las actividades (queries, scripts, imports...) de los automatismos que el usuario creó o modificó en el periodo. Estas últimas se marcan como "En automatismo..." y llevan las fechas del automatismo: no prueban que el usuario creara la actividad.</li>
+							<li><b>Actividades</b> — Data Extracts creados o modificados por el usuario (la única actividad cuya API indica el autor) y, además, las actividades (queries, scripts, imports...) de los automatismos que el usuario creó o modificó en el periodo. Estas últimas se marcan como "En automatismo..." y no prueban que el usuario creara la actividad. Sus fechas son las de la propia actividad (queries, scripts, imports, file transfers, extracts, filtros y emails); los tipos sin API de detalle, como ELT o verificaciones, salen sin fecha.</li>
 							<li><b>Data Extensions</b> — La API no indica el autor de las DEs, así que se usan los datos de la última auditoría de la BU o el mismo script de consola que la auditoría, filtrado por el usuario: se copia, se ejecuta en la consola de Contact Builder y se pega el JSON resultante.</li>
+							<li><b>Paquetes</b> — Paquetes creados en Package Manager y despliegues de paquetes en la BU. Package Manager los guarda como assets ocultos de Content Builder, así que salen de la misma búsqueda que los contenidos, pero en su propia pestaña.</li>
 							<li><b>Automatismos</b> — Se comparan el creador y el último modificador de cada uno con el usuario.</li>
 							<li><b>Journeys</b> — Se lee el historial de auditoría de cada journey modificado en el periodo y se listan las acciones del usuario con su fecha: crear, guardar (aunque no haya cambios), publicar, detener y eliminar. Pausar y reanudar no quedan registrados.</li>
 							<li>Salvo en Journeys, que tiene historial, solo se ve el <b>último</b> creador y modificador de cada objeto: si otra persona lo tocó después, ya no aparece. El resto de actividades no se incluyen porque sus APIs no indican el autor.</li>
@@ -2384,9 +2386,10 @@
                     <span class="changelog-date">25 Noviembre 2026</span>
                 </summary>
                 <ul class="changelog-items">
-                    <li><span class="changelog-tag new">Nuevo</span> Usuarios: botón "Ver actividad" con lo que un usuario ha creado o modificado (contenidos, automatismos, actividades, Data Extensions y journeys).</li>
+                    <li><span class="changelog-tag new">Nuevo</span> Usuarios: botón "Ver actividad" con lo que un usuario ha creado o modificado (contenidos, paquetes, automatismos, actividades, Data Extensions y journeys), descargable en CSV.</li>
                     <li><span class="changelog-tag improved">Mejora</span> Usuarios: buscador de permisos en la vista Detalle / Comparativa.</li>
                     <li><span class="changelog-tag improved">Mejora</span> Buscador Ctrl+F: busca solo en el contenido de la vista o popup que estás viendo (sin menús ni botones) y navega con Enter, Shift+Enter o las flechas.</li>
+                    <li><span class="changelog-tag fix">Fix</span> Usuarios: la lista sale también estando en una BU hija (se recupera desde la BU principal).</li>
                     <li><span class="changelog-tag improved">Mejora</span> Referencias entre Cloud Pages: se distingue si una página llama a otra (redirección, formulario, enlace o petición HTTP, aunque la URL venga en una variable) o solo la menciona (la URL aparece como dato, texto o comentario). En el mapa las menciones salen en línea discontinua y se pueden ocultar.</li>
                     <li><span class="changelog-tag fix">Fix</span> Mapa de referencias: las flechas no mostraban la punta y las cajas se recortaban al moverlas.</li>
                     <li><span class="changelog-tag fix">Fix</span> Detalle de Cloud Page: las referencias a otras páginas ya no salen repetidas y se reconoce CloudPagesURL con parámetros.</li>
@@ -3098,6 +3101,7 @@
                 <option value="365">Último año</option>
             </select>
             <button id="userActivityRefreshBtn" class="action-button">Consultar</button>
+            <button id="userActivityDownloadBtn" class="action-button download-btn" disabled>Descargar</button>
         </div>
     </div>
 
@@ -3107,6 +3111,7 @@
     <div class="tabs-container">
         <div class="tab-buttons">
             <button class="tab-button active" data-tab="ua-tab-contents">Contenidos/Landings <span id="uaCountContents" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-packages">Paquetes <span id="uaCountPackages" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-automations">Automatismos <span id="uaCountAutomations" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-activities">Actividades <span id="uaCountActivities" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-des">Data Extensions <span id="uaCountDes" class="ua-tab-count"></span></button>
@@ -3129,6 +3134,25 @@
                         </tr>
                     </thead>
                     <tbody id="uaTbodyContents"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Paquetes (Package Manager) -->
+        <div id="ua-tab-packages" class="tab-content">
+            <div id="uaNoticePackages" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-packages" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Tipo</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyPackages"></tbody>
                 </table>
             </div>
         </div>
@@ -3417,6 +3441,15 @@
             <button id="custom-confirm-cancel-btn" class="action-button cancel-btn">Cancelar</button>
             <button id="custom-confirm-ok-btn" class="action-button activate-btn">Confirmar</button>
         </div>
+    </div>
+</div>
+
+<!-- MODAL REUTILIZABLE DE ELECCIÓN ENTRE VARIAS OPCIONES (con Cancelar) -->
+<div id="choice-modal" class="modal-overlay">
+    <div class="modal-content">
+        <h3 id="choice-modal-title"></h3>
+        <p id="choice-modal-message" class="choice-modal-message"></p>
+        <div id="choice-modal-actions" class="modal-actions"></div>
     </div>
 </div>
 

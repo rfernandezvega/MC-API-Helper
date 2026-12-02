@@ -200,6 +200,15 @@
     </div>
 </div>
 
+<!-- MODAL REUTILIZABLE DE ELECCIÓN ENTRE VARIAS OPCIONES (con Cancelar) -->
+<div id="choice-modal" class="modal-overlay">
+    <div class="modal-content">
+        <h3 id="choice-modal-title"></h3>
+        <p id="choice-modal-message" class="choice-modal-message"></p>
+        <div id="choice-modal-actions" class="modal-actions"></div>
+    </div>
+</div>
+
 <!-- ========================================================== -->
 <!-- MODAL REUTILIZABLE PARA SELECCIÓN DE CARPETAS -->
 <!-- ========================================================== -->

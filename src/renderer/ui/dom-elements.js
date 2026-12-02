@@ -15,6 +15,10 @@ export function init() {
     elements.customAlertMessage = document.getElementById('custom-alert-message');
     elements.customAlertCloseBtn = document.getElementById('custom-alert-close-btn');
     elements.customConfirmModal = document.getElementById('custom-confirm-modal');
+    elements.choiceModal = document.getElementById('choice-modal');
+    elements.choiceModalTitle = document.getElementById('choice-modal-title');
+    elements.choiceModalMessage = document.getElementById('choice-modal-message');
+    elements.choiceModalActions = document.getElementById('choice-modal-actions');
     elements.customConfirmMessage = document.getElementById('custom-confirm-message');
     elements.customConfirmOkBtn = document.getElementById('custom-confirm-ok-btn');
     elements.customConfirmCancelBtn = document.getElementById('custom-confirm-cancel-btn');
@@ -556,6 +560,8 @@ export function init() {
     // --- 26b. ACTIVIDAD DE USUARIO ---
     elements.userActivityRange = document.getElementById('userActivityRange');
     elements.userActivityRefreshBtn = document.getElementById('userActivityRefreshBtn');
+    elements.userActivityDownloadBtn = document.getElementById('userActivityDownloadBtn');
+    elements.uaTabButtons = document.querySelectorAll('#actividad-usuario-section .tab-button');
     elements.userActivityTitle = document.getElementById('userActivityTitle');
     elements.uaDeCapture = document.getElementById('uaDeCapture');
     elements.uaDeCbLink = document.getElementById('uaDeCbLink');
@@ -567,6 +573,11 @@ export function init() {
             tbody: document.getElementById('uaTbodyContents'),
             notice: document.getElementById('uaNoticeContents'),
             count: document.getElementById('uaCountContents')
+        },
+        packages: {
+            tbody: document.getElementById('uaTbodyPackages'),
+            notice: document.getElementById('uaNoticePackages'),
+            count: document.getElementById('uaCountPackages')
         },
         automations: {
             tbody: document.getElementById('uaTbodyAutomations'),

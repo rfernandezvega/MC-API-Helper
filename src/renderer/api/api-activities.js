@@ -148,6 +148,17 @@ export async function fetchScriptDetails(id, apiConfig) {
 }
 
 /**
+ * Obtiene el detalle de una actividad de filtro (Filter Activity) por su id en REST v1.
+ * @param {string} id - El filterActivityId del filtro.
+ * @param {object} apiConfig - Configuración autenticada de la API.
+ * @returns {Promise<object>} Definición del filtro (incluye createdDate y modifiedDate).
+ */
+export async function fetchFilterActivityDetails(id, apiConfig) {
+    const url = `${apiConfig.restUri}automation/v1/filters/${id}`;
+    return await executeRestRequest(url, { headers: { "Authorization": `Bearer ${apiConfig.accessToken}` } });
+}
+
+/**
  * Recupera todas las definiciones de Data Extract de la BU paginando la colección REST.
  * Es la única colección de actividades que devuelve createdBy/modifiedBy (id del usuario).
  * @param {object} apiConfig - Configuración autenticada de la API.
@@ -206,6 +217,8 @@ export async function fetchImportDefinitionDetails(importObjectId, apiConfig) {
                     <Properties>FileSpec</Properties>
                     <Properties>FileType</Properties>
                     <Properties>HeaderLines</Properties>
+                    <Properties>CreatedDate</Properties>
+                    <Properties>ModifiedDate</Properties>
                     <Filter xsi:type="SimpleFilterPart">
                         <Property>ObjectID</Property>
                         <SimpleOperator>equals</SimpleOperator>
@@ -230,7 +243,9 @@ export async function fetchImportDefinitionDetails(importObjectId, apiConfig) {
         delimiter: result.querySelector("Delimiter")?.textContent,
         fileSpec: result.querySelector("FileSpec")?.textContent,
         fileType: result.querySelector("FileType")?.textContent,
-        headerLines: result.querySelector("HeaderLines")?.textContent
+        headerLines: result.querySelector("HeaderLines")?.textContent,
+        createdDate: result.querySelector(":scope > CreatedDate")?.textContent || null,
+        modifiedDate: result.querySelector(":scope > ModifiedDate")?.textContent || null
     };
 }
 
@@ -280,6 +295,8 @@ export async function fetchEmailSendDefinitionDetails(objectId, apiConfig) {
                     <Properties>EmailSubject</Properties>
                     <Properties>CCEmail</Properties>
                     <Properties>BccEmail</Properties>
+                    <Properties>CreatedDate</Properties>
+                    <Properties>ModifiedDate</Properties>
                     <Filter xsi:type="SimpleFilterPart">
                         <Property>ObjectID</Property>
                         <SimpleOperator>equals</SimpleOperator>
@@ -302,7 +319,9 @@ export async function fetchEmailSendDefinitionDetails(objectId, apiConfig) {
             description: result.querySelector("Description")?.textContent,
             subject: result.querySelector("EmailSubject")?.textContent,
             cc: result.querySelector("CCEmail")?.textContent,
-            bcc: result.querySelector("BccEmail")?.textContent
+            bcc: result.querySelector("BccEmail")?.textContent,
+            createdDate: result.querySelector(":scope > CreatedDate")?.textContent || null,
+            modifiedDate: result.querySelector(":scope > ModifiedDate")?.textContent || null
         };
     } catch (e) {
         return null;

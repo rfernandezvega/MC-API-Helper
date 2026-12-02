@@ -56,6 +56,23 @@ export function buildCsvContent(headers, rows) {
 }
 
 /**
+ * Monta un CSV con varias tablas de columnas distintas, una detrás de otra: por cada bloque
+ * una fila con su título, su cabecera y sus filas, separados por una línea en blanco.
+ * @param {Array<{title: string, headers: Array<string>, rows: Array<Array<*>>}>} sections - Bloques a volcar.
+ * @returns {string} El contenido del fichero listo para guardar.
+ */
+export function buildCsvSectionsContent(sections) {
+    const lines = [];
+    (sections || []).forEach((section, i) => {
+        if (i > 0) lines.push('');
+        lines.push(toCsvCell(section.title));
+        lines.push((section.headers || []).map(toCsvCell).join(SEPARATOR));
+        (section.rows || []).forEach(row => lines.push((row || []).map(toCsvCell).join(SEPARATOR)));
+    });
+    return BOM + lines.join('\r\n');
+}
+
+/**
  * Compone el nombre por defecto del fichero con el contexto activo (cliente + BU) y la
  * fecha, para que dos exportaciones de BUs distintas no se pisen.
  * @param {string} base - Identificador de la tabla exportada (ej: 'data_extensions').
@@ -82,14 +99,39 @@ export async function downloadCsv({ headers, rows, fileName }) {
         ui.showCustomAlert('No hay resultados que descargar.');
         return false;
     }
+    return saveCsvContent(buildCsvContent(headers, rows), fileName, rows.length);
+}
 
+/**
+ * Genera un CSV con varias tablas (ver buildCsvSectionsContent) y abre el diálogo de guardado.
+ * Los bloques sin filas se omiten.
+ * @param {object} options - Opciones de la exportación.
+ * @param {Array<{title: string, headers: Array<string>, rows: Array<Array<*>>}>} options.sections - Bloques a volcar.
+ * @param {string} options.fileName - Nombre por defecto del fichero (.csv).
+ * @returns {Promise<boolean>} true si el fichero se guardó.
+ */
+export async function downloadCsvSections({ sections, fileName }) {
+    const withRows = (sections || []).filter(s => s.rows && s.rows.length > 0);
+    if (withRows.length === 0) {
+        ui.showCustomAlert('No hay resultados que descargar.');
+        return false;
+    }
+    const total = withRows.reduce((sum, s) => sum + s.rows.length, 0);
+    return saveCsvContent(buildCsvSectionsContent(withRows), fileName, total);
+}
+
+/**
+ * Guarda el contenido CSV con el diálogo del sistema y registra el resultado en el log.
+ * @param {string} content - Contenido completo del fichero.
+ * @param {string} fileName - Nombre por defecto del fichero.
+ * @param {number} rowCount - Filas exportadas, para el mensaje del log.
+ * @returns {Promise<boolean>} true si el fichero se guardó.
+ */
+async function saveCsvContent(content, fileName, rowCount) {
     try {
-        const result = await window.electronAPI.saveCsvFile({
-            content: buildCsvContent(headers, rows),
-            defaultName: fileName
-        });
+        const result = await window.electronAPI.saveCsvFile({ content, defaultName: fileName });
         if (result?.success) {
-            logger.logMessage(`CSV exportado (${rows.length} filas): ${result.filePath}`);
+            logger.logMessage(`CSV exportado (${rowCount} filas): ${result.filePath}`);
             return true;
         }
         return false;

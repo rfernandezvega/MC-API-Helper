@@ -11,13 +11,16 @@ import { escapeHtml, formatDate } from '../ui/format-utils.js';
 import { createTableSorter } from '../ui/table-utils.js';
 import { buildDeExtractionScript, normalizeUserName } from './audit/de-extraction-script.js';
 import { AUTOMATION_ACTIVITY_TYPES } from './automations-cache.js';
+import { downloadCsv, downloadCsvSections, buildCsvFileName } from '../ui/csv-export.js';
 
 let getAuthenticatedConfig;
 let _bound = false;
 
 let currentUser = null;
+// Cliente/BU (clave de caché) en el que se consultaron los resultados que se están mostrando.
+let viewContextKey = '';
 // Filas ya normalizadas de cada pestaña, para reordenar sin volver a la API.
-const rowsByTab = { contents: [], automations: [], activities: [], dataExtensions: [], journeys: [] };
+const rowsByTab = { contents: [], packages: [], automations: [], activities: [], dataExtensions: [], journeys: [] };
 // JSON de DEs pegado desde el script, ligado al contexto y usuario para no mezclar BUs ni usuarios.
 let pastedDes = null; // { cacheKey, userId, items }
 const sorters = {};
@@ -25,18 +28,29 @@ const sorters = {};
 // Columnas de cada tabla: clave de la fila y si se pinta como fecha.
 const COLUMNS = {
     contents:    [['action'], ['name'], ['type'], ['folder'], ['createdDate', true], ['modifiedDate', true]],
+    packages:    [['action'], ['name'], ['type'], ['createdDate', true], ['modifiedDate', true]],
     automations: [['action'], ['name'], ['type'], ['createdDate', true], ['modifiedDate', true]],
     activities:  [['action'], ['name'], ['type'], ['automation'], ['createdDate', true], ['modifiedDate', true]],
     dataExtensions: [['action'], ['name'], ['key'], ['folder'], ['createdDate', true], ['modifiedDate', true]],
     journeys:    [['lastDate', true], ['action'], ['name'], ['version'], ['type']]
 };
 const TABLE_IDS = {
-    contents: '#ua-table-contents', automations: '#ua-table-automations', activities: '#ua-table-activities', dataExtensions: '#ua-table-des',
+    contents: '#ua-table-contents', packages: '#ua-table-packages', automations: '#ua-table-automations', activities: '#ua-table-activities', dataExtensions: '#ua-table-des',
     journeys: '#ua-table-journeys'
 };
 // Columna de orden inicial: la fecha de modificación, salvo en Journeys, donde cada fila es una acción con su fecha.
-const INITIAL_SORT = { contents: 'modifiedDate', automations: 'modifiedDate', activities: 'modifiedDate', dataExtensions: 'modifiedDate', journeys: 'lastDate' };
+const INITIAL_SORT = { contents: 'modifiedDate', packages: 'modifiedDate', automations: 'modifiedDate', activities: 'modifiedDate', dataExtensions: 'modifiedDate', journeys: 'lastDate' };
 const DATE_TYPES = { lastDate: 'date', createdDate: 'date', modifiedDate: 'date', version: 'number' };
+// Tipos de asset que Package Manager guarda en Content Builder; van a la pestaña Paquetes.
+const PACKAGE_ASSET_LABELS = {
+    packagedefinition: 'Paquete',
+    packagedeployment: 'Despliegue de paquete'
+};
+// Panel de cada pestaña (data-tab de su botón), para saber cuál está viendo el usuario.
+const TAB_PANELS = {
+    contents: 'ua-tab-contents', packages: 'ua-tab-packages', automations: 'ua-tab-automations', activities: 'ua-tab-activities',
+    dataExtensions: 'ua-tab-des', journeys: 'ua-tab-journeys'
+};
 
 /**
  * Guarda las dependencias inyectadas desde app.js.
@@ -52,6 +66,7 @@ function _bind() {
     _bound = true;
 
     elements.userActivityRefreshBtn?.addEventListener('click', loadActivity);
+    elements.userActivityDownloadBtn?.addEventListener('click', downloadActivity);
     elements.uaDeCbLink?.addEventListener('click', ui.handleExternalLink);
     elements.uaDeCopyScriptBtn?.addEventListener('click', copyDeScript);
     elements.uaDeJsonInput?.addEventListener('input', handleDeJsonPaste);
@@ -71,21 +86,41 @@ function _bind() {
 /**
  * Prepara la vista para el usuario indicado sin consultar nada: la consulta se lanza con el botón
  * Consultar una vez elegido el periodo, para no repetirla si el periodo por defecto no sirve.
+ * Si se vuelve a abrir para el mismo usuario en el mismo cliente/BU, se conservan los resultados
+ * ya obtenidos; solo se vacía al cambiar de usuario o de contexto.
  * @param {object} user - Usuario de la vista de usuarios ({ id, name, userName, email }).
  */
 export function view(user) {
     _bind();
+    const contextKey = elements.clientNameInput?.value?.trim() || '';
+    const sameSession = currentUser && String(currentUser.id) === String(user.id) && contextKey === viewContextKey;
     currentUser = user;
+    viewContextKey = contextKey;
     if (elements.userActivityTitle) {
         elements.userActivityTitle.textContent = `${user.name} (${user.userName})`;
     }
-    if (elements.uaDeJsonInput) elements.uaDeJsonInput.value = '';
     renderDeScript();
+    if (sameSession) return;
+
+    if (elements.uaDeJsonInput) elements.uaDeJsonInput.value = '';
+    resetTabs();
+}
+
+/**
+ * Descarta los resultados guardados. La llama org-manager al cambiar de cliente o BU, porque
+ * la actividad consultada pertenece a la BU en la que se obtuvo.
+ */
+export function clearCache() {
+    currentUser = null;
+    viewContextKey = '';
+    pastedDes = null;
+    if (elements.uaDeJsonInput) elements.uaDeJsonInput.value = '';
     resetTabs();
 }
 
 /** Vacía todas las pestañas y muestra la indicación de elegir periodo y consultar. */
 function resetTabs() {
+    if (elements.userActivityDownloadBtn) elements.userActivityDownloadBtn.disabled = true;
     Object.keys(rowsByTab).forEach(tab => {
         rowsByTab[tab] = [];
         setNotice(tab, '', false);
@@ -201,9 +236,16 @@ async function loadActivity() {
         renderDeScript();
 
         ui.blockUI('Consultando actividad del usuario...', 'Contenidos');
+        // Los paquetes de Package Manager llegan en la misma búsqueda de assets: se separan a su pestaña.
+        let packageRows = [];
         await runSource('contents', async () => {
             const { items } = await mcApiService.searchAssetsByUser(currentUser.id, sinceIso, apiConfig);
-            const rows = items.map(a => toActivityRow(a, sinceTime, {
+            const isPackage = a => PACKAGE_ASSET_LABELS[String(a.assetType?.name || '').toLowerCase()];
+            packageRows = items.filter(isPackage).map(a => toActivityRow(a, sinceTime, {
+                name: a.name || '---',
+                type: PACKAGE_ASSET_LABELS[String(a.assetType.name).toLowerCase()]
+            })).filter(Boolean);
+            const rows = items.filter(a => !isPackage(a)).map(a => toActivityRow(a, sinceTime, {
                 name: a.name || '---',
                 type: a.assetType?.displayName || a.assetType?.name || '---',
                 folderId: a.category?.id ? String(a.category.id) : null
@@ -215,6 +257,10 @@ async function loadActivity() {
                 ? 'La API de contenidos no ha devuelto el usuario que creó o modificó cada asset.' : '';
             return { rows, notice };
         });
+        await runSource('packages', async () => ({
+            rows: packageRows,
+            notice: 'Paquetes creados en Package Manager y despliegues de paquetes en esta BU. Un despliegue crea o sobrescribe objetos (journeys, automatismos, contenidos, Data Extensions...).'
+        }));
 
         ui.blockUI('Consultando actividad del usuario...', 'Automatismos');
         // Automatismos del usuario en el periodo: la pestaña Actividades lista lo que contienen.
@@ -291,6 +337,7 @@ function renderTab(tab) {
     const rows = rowsByTab[tab];
     sorters[tab]?.sort(rows);
     if (refs.count) refs.count.textContent = `(${rows.length})`;
+    updateDownloadButton();
 
     const columns = COLUMNS[tab];
     if (rows.length === 0) {
@@ -510,6 +557,8 @@ async function loadActivityRows(apiConfig, sinceTime, userAutomations) {
     let failed = 0;
     let done = 0;
     const queue = userAutomations.filter(a => a.id);
+    // Actividades encontradas en los automatismos, a las que luego se les ponen sus fechas.
+    const pendingDates = [];
 
     /** Descarga detalles de la cola hasta vaciarla (varios workers en paralelo). */
     const worker = async () => {
@@ -518,14 +567,16 @@ async function loadActivityRows(apiConfig, sinceTime, userAutomations) {
             try {
                 const detail = await mcApiService.fetchAutomationDetailsById(auto.id, apiConfig);
                 (detail.steps || []).forEach(step => (step.activities || []).forEach(act => {
-                    rows.push({
+                    const row = {
                         action: CONTAINER_ACTION_LABELS[auto.action] || 'En automatismo',
                         name: act.name || '---',
                         type: AUTOMATION_ACTIVITY_TYPES[act.objectTypeId] || `Tipo ${act.objectTypeId}`,
                         automation: auto.name,
-                        createdDate: auto.createdDate,
-                        modifiedDate: auto.modifiedDate
-                    });
+                        createdDate: null,
+                        modifiedDate: null
+                    };
+                    rows.push(row);
+                    pendingDates.push({ row, objectTypeId: act.objectTypeId, objectId: act.activityObjectId });
                 }));
             } catch {
                 failed++;
@@ -536,7 +587,139 @@ async function loadActivityRows(apiConfig, sinceTime, userAutomations) {
     };
     await Promise.all(Array.from({ length: Math.min(AUTOMATION_DETAIL_CONCURRENCY, queue.length) }, worker));
 
-    const parts = ['Las actividades "En automatismo..." están en un automatismo que el usuario creó o modificó, pero la API no indica quién creó cada actividad. Sus fechas son las del automatismo.'];
+    const datesFailed = await fillActivityDates(pendingDates, apiConfig);
+
+    const parts = ['Las actividades "En automatismo..." están en un automatismo que el usuario creó o modificó, pero la API no indica quién creó cada actividad.'];
     if (failed > 0) parts.push(`No se pudo leer el detalle de ${failed} automatismo(s).`);
+    if (datesFailed > 0) parts.push(`No se pudieron obtener las fechas de ${datesFailed} actividad(es).`);
     return { rows, notice: parts.join(' ') };
+}
+
+// ============================================================
+// DESCARGA CSV
+// ============================================================
+
+/** Habilita "Descargar" solo cuando alguna pestaña tiene registros. */
+function updateDownloadButton() {
+    if (!elements.userActivityDownloadBtn) return;
+    elements.userActivityDownloadBtn.disabled = !Object.values(rowsByTab).some(rows => rows.length > 0);
+}
+
+/** Devuelve la clave de la pestaña que está viendo el usuario. */
+function getActiveTabKey() {
+    const activeBtn = Array.from(elements.uaTabButtons || []).find(b => b.classList.contains('active'));
+    const panel = activeBtn?.dataset.tab;
+    return Object.keys(TAB_PANELS).find(key => TAB_PANELS[key] === panel) || 'contents';
+}
+
+/**
+ * Prepara una pestaña para el CSV: su nombre, los títulos de las columnas (los de la tabla) y
+ * las filas en el orden en que se ven, con las fechas ya formateadas.
+ * @param {string} tab - Clave de la pestaña.
+ * @returns {{title: string, headers: Array<string>, rows: Array<Array<string>>}}
+ */
+function buildTabExport(tab) {
+    const button = Array.from(elements.uaTabButtons || []).find(b => b.dataset.tab === TAB_PANELS[tab]);
+    const title = (button?.firstChild?.textContent || tab).trim();
+    const headers = Array.from(document.querySelectorAll(`${TABLE_IDS[tab]} thead th`)).map(th => th.textContent.trim());
+    const rows = rowsByTab[tab].map(r => COLUMNS[tab].map(([key, isDate]) => isDate ? formatDate(r[key]) : (r[key] ?? '')));
+    return { title, headers, rows };
+}
+
+/**
+ * Descarga la actividad en CSV. Si la pestaña visible tiene registros y hay otras con datos,
+ * pregunta si se quiere solo esa o todas; las pestañas sin registros nunca se incluyen.
+ */
+async function downloadActivity() {
+    if (!currentUser) return;
+    const withRows = Object.keys(TAB_PANELS).filter(tab => rowsByTab[tab].length > 0);
+    if (withRows.length === 0) {
+        ui.showCustomAlert('No hay resultados que descargar.');
+        return;
+    }
+
+    const activeTab = getActiveTabKey();
+    const userSlug = String(currentUser.userName || currentUser.id).replace(/[\\/:*?"<>|\s]/g, '_');
+    let onlyActive = false;
+    if (rowsByTab[activeTab].length > 0 && withRows.length > 1) {
+        const choice = await ui.showChoiceModal({
+            title: 'Descargar actividad',
+            message: 'Las pestañas sin registros no se incluyen.',
+            choices: [
+                { value: 'active', label: 'Solo la pestaña actual' },
+                { value: 'all', label: 'Todas las pestañas con datos' }
+            ]
+        });
+        if (!choice) return;
+        onlyActive = choice === 'active';
+    } else if (rowsByTab[activeTab].length > 0) {
+        onlyActive = true;
+    }
+
+    if (onlyActive) {
+        const { title, headers, rows } = buildTabExport(activeTab);
+        await downloadCsv({ headers, rows, fileName: buildCsvFileName(`actividad_${userSlug}_${title.replace(/[\\/\s]/g, '_')}`) });
+        return;
+    }
+    await downloadCsvSections({
+        sections: withRows.map(buildTabExport),
+        fileName: buildCsvFileName(`actividad_${userSlug}`)
+    });
+}
+
+/**
+ * Cómo obtener las fechas de cada tipo de actividad (objectTypeId), reutilizando las llamadas de
+ * detalle que ya usan el buscador y el analizador. Los tipos sin entrada (ELT, verificaciones,
+ * esperas...) no tienen una API de detalle con fechas y se quedan sin ellas.
+ */
+const ACTIVITY_DATE_FETCHERS = {
+    300: (id, cfg) => mcApiService.fetchQueryDefinitionDetails(id, cfg),
+    423: (id, cfg) => mcApiService.fetchScriptDetails(id, cfg),
+    43:  (id, cfg) => mcApiService.fetchImportDefinitionDetails(id, cfg),
+    53:  (id, cfg) => mcApiService.fetchFileTransferDetails(id, cfg),
+    73:  (id, cfg) => mcApiService.fetchDataExtractDetails(id, cfg),
+    303: (id, cfg) => mcApiService.fetchFilterActivityDetails(id, cfg),
+    42:  (id, cfg) => mcApiService.fetchEmailSendDefinitionDetails(id, cfg)
+};
+
+/**
+ * Rellena las fechas de creación y modificación de las actividades encontradas en los
+ * automatismos, pidiendo cada actividad a su API una sola vez aunque esté en varios automatismos.
+ * @param {Array<{row: object, objectTypeId: number, objectId: string}>} pending - Actividades a completar.
+ * @param {object} apiConfig - Configuración autenticada de la API.
+ * @returns {Promise<number>} Número de actividades cuyas fechas no se pudieron obtener.
+ */
+async function fillActivityDates(pending, apiConfig) {
+    const byObject = new Map();
+    pending.forEach(p => {
+        if (!p.objectId || !ACTIVITY_DATE_FETCHERS[p.objectTypeId]) return;
+        const key = `${p.objectTypeId}:${p.objectId}`;
+        if (!byObject.has(key)) byObject.set(key, { objectTypeId: p.objectTypeId, objectId: p.objectId, rows: [] });
+        byObject.get(key).rows.push(p.row);
+    });
+
+    const queue = [...byObject.values()];
+    const total = queue.length;
+    let done = 0;
+    let failed = 0;
+
+    /** Pide fechas de la cola hasta vaciarla (varios workers en paralelo). */
+    const worker = async () => {
+        while (queue.length > 0) {
+            const item = queue.shift();
+            try {
+                const detail = await ACTIVITY_DATE_FETCHERS[item.objectTypeId](item.objectId, apiConfig);
+                item.rows.forEach(row => {
+                    row.createdDate = detail?.createdDate || null;
+                    row.modifiedDate = detail?.modifiedDate || null;
+                });
+            } catch {
+                failed++;
+            }
+            done++;
+            ui.blockUI('Consultando actividad del usuario...', `Fechas de actividades (${done}/${total})`);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(AUTOMATION_DETAIL_CONCURRENCY, queue.length) }, worker));
+    return failed;
 }

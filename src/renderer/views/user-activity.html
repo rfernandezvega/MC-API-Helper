@@ -10,6 +10,7 @@
                 <option value="365">Último año</option>
             </select>
             <button id="userActivityRefreshBtn" class="action-button">Consultar</button>
+            <button id="userActivityDownloadBtn" class="action-button download-btn" disabled>Descargar</button>
         </div>
     </div>
 
@@ -19,6 +20,7 @@
     <div class="tabs-container">
         <div class="tab-buttons">
             <button class="tab-button active" data-tab="ua-tab-contents">Contenidos/Landings <span id="uaCountContents" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-packages">Paquetes <span id="uaCountPackages" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-automations">Automatismos <span id="uaCountAutomations" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-activities">Actividades <span id="uaCountActivities" class="ua-tab-count"></span></button>
             <button class="tab-button" data-tab="ua-tab-des">Data Extensions <span id="uaCountDes" class="ua-tab-count"></span></button>
@@ -41,6 +43,25 @@
                         </tr>
                     </thead>
                     <tbody id="uaTbodyContents"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Paquetes (Package Manager) -->
+        <div id="ua-tab-packages" class="tab-content">
+            <div id="uaNoticePackages" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-packages" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Tipo</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyPackages"></tbody>
                 </table>
             </div>
         </div>

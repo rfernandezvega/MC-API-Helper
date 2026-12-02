@@ -15,7 +15,7 @@ import { copyToClipboard } from '../ui/copy-utils.js';
 // --- ESTADO DEL MÓDULO ---
 let selectedConfigRow = null;
 // Contexto activo. cacheKey = clave que usan las vistas como identidad de caché (única por cliente+BU).
-let activeContext = { clientName: '', mid: '', buName: '', cacheKey: '' };
+let activeContext = { clientName: '', mid: '', buName: '', cacheKey: '', principalMid: '' };
 
 // Selector de dos niveles (Cliente → BU) de la barra lateral (menú flotante propio).
 let sidebarClientsData = [];        // [{ name, bus: [{name, mid}] }]
@@ -34,9 +34,13 @@ let journeysManager;
 let cloudPagesManager;
 let contentManager;
 let usersManager;
+let userActivity;
 let auditManager;
 
-/** Devuelve el contexto activo (cliente + BU). Lo consume app.js para pedir el token correcto. */
+/**
+ * Devuelve el contexto activo { clientName, mid, buName, cacheKey, principalMid }. Lo consume app.js
+ * para pedir el token correcto; principalMid es la BU con la que se hizo login (normalmente la Enterprise).
+ */
 export function getActiveContext() {
     return { ...activeContext };
 }
@@ -146,7 +150,7 @@ async function logout() {
             window.electronAPI.logout(clientName);
             await window.electronAPI.deleteClientCache(clientName);
             if (activeContext.clientName === clientName) {
-                activeContext = { clientName: '', mid: '', buName: '', cacheKey: '' };
+                activeContext = { clientName: '', mid: '', buName: '', cacheKey: '', principalMid: '' };
             }
             await loadConfigsIntoSelect();
         }
@@ -368,8 +372,12 @@ async function activateClientBU(clientName, mid, buName) {
         cloudPagesManager.clearCache();
         if (contentManager) contentManager.clearCache();
         if (usersManager) usersManager.clearCache();
+        if (userActivity) userActivity.clearCache();
 
-        activeContext = { clientName: clientName || '', mid: mid || '', buName: buName || '', cacheKey };
+        activeContext = {
+            clientName: clientName || '', mid: mid || '', buName: buName || '', cacheKey,
+            principalMid: clientName ? String(config.businessUnit || '').trim() : ''
+        };
 
         updateLoginStatus(false);
 
@@ -719,6 +727,7 @@ export async function init(dependencies) {
     cloudPagesManager      = dependencies.cloudPagesManager;
     contentManager         = dependencies.contentManager;
     usersManager           = dependencies.usersManager;
+    userActivity           = dependencies.userActivity;
     auditManager           = dependencies.auditManager;
 
     // Vuelca el acumulado de llamadas al terminar cada operación (evento emitido por

@@ -23,6 +23,7 @@ let onlyDiffsActive = false;
 let isExpanded = true;
 
 let getAuthenticatedConfig;
+let getPrincipalApiConfig;
 let showUserActivityView;
 let _bound = false;
 
@@ -37,10 +38,11 @@ let paginator = null;
 // ============================================================
 /**
  * Guarda las dependencias inyectadas desde app.js.
- * @param {object} dependencies - { getAuthenticatedConfig, showUserActivityView(user) }.
+ * @param {object} dependencies - { getAuthenticatedConfig, getPrincipalApiConfig, showUserActivityView(user) }.
  */
 export function init(dependencies) {
     getAuthenticatedConfig = dependencies.getAuthenticatedConfig;
+    getPrincipalApiConfig = dependencies.getPrincipalApiConfig;
     showUserActivityView = dependencies.showUserActivityView;
 }
 
@@ -150,7 +152,10 @@ async function refreshData() {
     logger.startLogBuffering();
     mcApiService.setLogger(logger);
     try {
-        const apiConfig = await getAuthenticatedConfig();
+        // Los usuarios viven en la cuenta Enterprise: desde una BU hija el Retrieve no los
+        // devuelve, así que se piden con el token de la BU principal. Sus ids son los mismos en
+        // todas las BUs, por lo que la actividad se sigue consultando en la BU activa.
+        const apiConfig = getPrincipalApiConfig ? await getPrincipalApiConfig() : await getAuthenticatedConfig();
         const rawUsers = await mcApiService.fetchAllUsers(apiConfig);
 
         usersMasterList = rawUsers.map(u => ({

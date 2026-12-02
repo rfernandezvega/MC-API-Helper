@@ -216,6 +216,26 @@ document.addEventListener('DOMContentLoaded', function () {
 		apiConfig.businessUnit = elements.activeMidInput.value.trim();
 		return apiConfig;
 	}
+
+	/**
+	 * Obtiene un token de la BU principal del cliente activo (la del login, normalmente la Enterprise)
+	 * aunque haya una BU hija activa. Los usuarios se gestionan a nivel Enterprise y desde una hija
+	 * el Retrieve de AccountUser no los devuelve. No toca los campos de sesión de la UI, que siguen
+	 * reflejando la BU activa.
+	 * @returns {Promise<object>} Configuración de API autenticada contra la BU principal.
+	 */
+	async function getPrincipalApiConfig() {
+		const ctx = orgManager.getActiveContext();
+		if (!ctx.principalMid || String(ctx.principalMid) === String(ctx.mid)) {
+			return getAuthenticatedConfig();
+		}
+		const apiConfig = await window.electronAPI.getApiConfig(ctx.clientName, ctx.principalMid);
+		if (!apiConfig || !apiConfig.accessToken) {
+			throw new Error("No se pudo obtener sesión en la BU principal del cliente. Inicia sesión de nuevo.");
+		}
+		apiConfig.businessUnit = String(ctx.principalMid);
+		return apiConfig;
+	}
 	
 	/**
 	 * Recopila el contenido de todos los paneles de log, lo formatea en un
@@ -524,6 +544,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			journeyAnalyzer,
 			contentManager,
 			usersManager,
+			userActivity,
 			auditManager
 		});
 
@@ -562,6 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		contentManager.init({ getAuthenticatedConfig });
 		usersManager.init({
 			getAuthenticatedConfig,
+			getPrincipalApiConfig,
 			showUserActivityView: (user) => {
 				showSection('actividad-usuario-section');
 				userActivity.view(user);
