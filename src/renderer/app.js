@@ -40,6 +40,7 @@ import * as scriptTextFinder from './components/script-text-finder.js';
 import * as automationAnalyzer from './components/automation-analyzer.js';
 import * as journeyAnalyzer from './components/journey-analyzer.js';
 import * as usersManager from './components/users-manager.js';
+import * as userActivity from './components/user-activity.js';
 import * as erdGenerator from './components/erd-generator.js';
 import * as sendManagement from './components/sendManagement.js';
 import * as auditManager from './components/audit-manager.js';
@@ -92,6 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			'gestion-cloudpages-section': 'gestionCloudPages',
 			'gestion-contenidos-section': 'gestionContenidos',
 			'gestion-usuarios-section': 'usuarios',
+			'actividad-usuario-section': 'usuarios',
 			'erd-generator-section': 'erdGenerator',
 			'sendManagement-section': 'sendManagement',
 			'carpetas-section': 'carpetas',
@@ -640,7 +642,14 @@ document.addEventListener('DOMContentLoaded', function () {
 		});
 		folderCreator.init({ getAuthenticatedConfig });
 		contentManager.init({ getAuthenticatedConfig });
-		usersManager.init({ getAuthenticatedConfig });
+		usersManager.init({
+			getAuthenticatedConfig,
+			showUserActivityView: (user) => {
+				showSection('actividad-usuario-section');
+				userActivity.view(user);
+			}
+		});
+		userActivity.init({ getAuthenticatedConfig });
 		erdGenerator.init({ getAuthenticatedConfig });
 		sendManagement.init({ getAuthenticatedConfig });
 		auditManager.init({ getAuthenticatedConfig });

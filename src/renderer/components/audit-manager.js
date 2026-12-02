@@ -24,6 +24,7 @@ import { auditDataExtensions } from './audit/audit-data-extensions.js';
 import { auditContent } from './audit/audit-content.js';
 import { handleCpMapClick } from './audit/cloudpages-map.js';
 import { countMissingPageIds } from './audit/cloudpages-security.js';
+import { buildDeExtractionScript } from './audit/de-extraction-script.js';
 import { loadCloudPagesCache } from './cloudpages-cache.js';
 import { escapeHtml, formatDate } from '../ui/format-utils.js';
 
@@ -162,104 +163,13 @@ function updateDeScript() {
         return;
     }
 
-    const stackNum = stackKey.toLowerCase().replace('s', '');
-    const finalStack = 's' + stackNum;
-    const mcBaseUrl = `https://mc.${finalStack}.marketingcloudapps.com`;
-
-    link.href = `${mcBaseUrl}/contactsmeta/fuelapi/data-internal/v1/customobjects/category/`;
+    const built = buildDeExtractionScript(stackKey);
+    link.href = built.contactBuilderUrl;
     link.style.color = "#0070d2";
     link.style.opacity = "1";
 
-    // El script que se copia a la consola del navegador (se ejecuta dentro de Marketing Cloud)
-    const script = `(async () => {
-        console.log("Iniciando extracción de Data Extensions en ${finalStack}...");
-        const baseUrl = "${mcBaseUrl}";
-        const allDEs = [];
-
-        async function fetchApi(url) {
-            try {
-                const r = await fetch(url);
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                return await r.json();
-            } catch (err) {
-                console.error('Error en', url, err);
-                return null;
-            }
-        }
-
-        async function processFolder(folderId, folderName) {
-            console.log('Procesando:', folderName);
-            let page = 1, pageSize = 200, hasMore = true;
-            while (hasMore) {
-                const deUrl = \`\${baseUrl}/contactsmeta/fuelapi/data-internal/v1/customobjects/category/\${folderId}?retrievalType=1&$page=\${page}&$pagesize=\${pageSize}&$orderBy=modifiedDate%20DESC\`;
-                const data = await fetchApi(deUrl);
-                if (data && data.items && data.items.length > 0) {
-                    data.items.forEach(item => {
-                        allDEs.push({
-                            name: item.name,
-                            key: item.key,
-                            description: item.description,
-                            categoryId: item.categoryId,
-                            folderPath: folderName,
-                            isSendable: item.isSendable,
-                            isTestable: item.isTestable,
-                            createdByName: item.createdByName,
-                            createdDate: item.createdDate,
-                            modifiedByName: item.modifiedByName,
-                            modifiedDate: item.modifiedDate,
-                            dataRetentionProperties: item.dataRetentionProperties,
-                            fieldCount: item.fieldCount,
-                            rowCount: item.rowCount
-                        });
-                    });
-                    if (data.items.length < pageSize) hasMore = false; else page++;
-                } else hasMore = false;
-            }
-            const childrenUrl = \`\${baseUrl}/contactsmeta/fuelapi/legacy/v1/beta/folder/\${folderId}/children?Localization=true&$top=1000&$skip=0\`;
-            const children = await fetchApi(childrenUrl);
-            if (children && children.entry) {
-                for (const child of children.entry) {
-                    await processFolder(child.id, \`\${folderName} > \${child.name}\`);
-                }
-            }
-        }
-
-        const rootUrl = \`\${baseUrl}/contactsmeta/fuelapi/legacy/v1/beta/folder?$where=allowedtypes%20in%20(%27synchronizeddataextension%27,%20%27dataextension%27,%20%27shared_data%27,%20%27salesforcedataextension%27,%20%27recyclebin%27)&Localization=true\`;
-        const root = await fetchApi(rootUrl);
-
-        if (root && root.entry) {
-            const deRoot = root.entry.find(f => f.type === 'dataextension');
-            if (deRoot) {
-                await processFolder(deRoot.id, deRoot.name);
-                const json = JSON.stringify(allDEs, null, 2);
-
-                const modal = document.createElement('div');
-                modal.style.cssText = 'position:fixed;top:10%;left:20%;width:60%;height:70%;background:#fff;border:2px solid #0070d2;border-radius:8px;z-index:999999;padding:20px;box-shadow:0 0 20px rgba(0,0,0,.5);display:flex;flex-direction:column;font-family:sans-serif;';
-                modal.innerHTML = \`
-                    <h2 style="margin-top:0;color:#0070d2;">Extracción finalizada — \${allDEs.length} Data Extensions</h2>
-                    <p>Copia el JSON de abajo y pégalo en MC API Helper.</p>
-                    <div style="display:flex;gap:8px;margin-bottom:10px;">
-                        <button id="de-copy-btn" style="padding:8px 16px;background:#0070d2;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Copiar JSON</button>
-                        <button id="de-close-btn" style="padding:8px 16px;background:#ccc;color:#333;border:none;border-radius:4px;cursor:pointer;">Cerrar</button>
-                    </div>
-                    <textarea id="de-json-area" style="flex:1;font-size:11px;font-family:monospace;resize:none;border:1px solid #ccc;border-radius:4px;padding:8px;">\${json}</textarea>
-                \`;
-                document.body.appendChild(modal);
-                document.getElementById('de-copy-btn').onclick = () => {
-                    navigator.clipboard.writeText(json).then(() => {
-                        const btn = document.getElementById('de-copy-btn');
-                        btn.textContent = 'Copiado';
-                        btn.style.background = '#2e844a';
-                        setTimeout(() => { btn.textContent = 'Copiar JSON'; btn.style.background = '#0070d2'; }, 2000);
-                    });
-                };
-                document.getElementById('de-close-btn').onclick = () => modal.remove();
-            } else { console.error('No se encontró la carpeta raíz de Data Extensions.'); }
-        } else { console.error('No se pudo obtener el árbol de carpetas.'); }
-    })();`;
-
-    pre.textContent = script;
-    pre._scriptContent = script;
+    pre.textContent = built.script;
+    pre._scriptContent = built.script;
 }
 
 /**

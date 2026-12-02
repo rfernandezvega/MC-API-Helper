@@ -542,6 +542,46 @@ export function init() {
     elements.tabPermsDetailBtn = document.getElementById('tab-perms-detail-btn');
     elements.btnToggleDiffs = document.getElementById('btn-toggle-diffs');
     elements.btnExpandPerms = document.getElementById('btn-expand-perms');
+    elements.usersPermSearchWrap = document.getElementById('users-perm-search-wrap');
+    elements.usersPermSearch = document.getElementById('users-perm-search');
+    elements.userActivityBtn = document.getElementById('userActivityBtn');
+
+    // --- 26b. ACTIVIDAD DE USUARIO ---
+    elements.userActivityRange = document.getElementById('userActivityRange');
+    elements.userActivityRefreshBtn = document.getElementById('userActivityRefreshBtn');
+    elements.userActivityTitle = document.getElementById('userActivityTitle');
+    elements.uaDeCapture = document.getElementById('uaDeCapture');
+    elements.uaDeCbLink = document.getElementById('uaDeCbLink');
+    elements.uaDeScriptPre = document.getElementById('uaDeScriptPre');
+    elements.uaDeCopyScriptBtn = document.getElementById('uaDeCopyScriptBtn');
+    elements.uaDeJsonInput = document.getElementById('uaDeJsonInput');
+    elements.uaTabs = {
+        contents: {
+            tbody: document.getElementById('uaTbodyContents'),
+            notice: document.getElementById('uaNoticeContents'),
+            count: document.getElementById('uaCountContents')
+        },
+        automations: {
+            tbody: document.getElementById('uaTbodyAutomations'),
+            notice: document.getElementById('uaNoticeAutomations'),
+            count: document.getElementById('uaCountAutomations')
+        },
+        activities: {
+            tbody: document.getElementById('uaTbodyActivities'),
+            notice: document.getElementById('uaNoticeActivities'),
+            count: document.getElementById('uaCountActivities')
+        },
+        dataExtensions: {
+            tbody: document.getElementById('uaTbodyDes'),
+            notice: document.getElementById('uaNoticeDes'),
+            count: document.getElementById('uaCountDes')
+        },
+        journeys: {
+            tbody: document.getElementById('uaTbodyJourneys'),
+            notice: document.getElementById('uaNoticeJourneys'),
+            count: document.getElementById('uaCountJourneys')
+        }
+    };
 
     // --- 27. GENERADOR ERD ---
     elements.erdSection = document.getElementById('erd-generator-section');

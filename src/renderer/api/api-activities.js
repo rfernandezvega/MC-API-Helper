@@ -148,6 +148,28 @@ export async function fetchScriptDetails(id, apiConfig) {
 }
 
 /**
+ * Recupera todas las definiciones de Data Extract de la BU paginando la colección REST.
+ * Es la única colección de actividades que devuelve createdBy/modifiedBy (id del usuario).
+ * @param {object} apiConfig - Configuración autenticada de la API.
+ * @returns {Promise<Array>} Definiciones de Data Extract tal como las devuelve la API.
+ */
+export async function fetchAllDataExtracts(apiConfig) {
+    const all = [];
+    let page = 1;
+    let items = [];
+    do {
+        const url = `${apiConfig.restUri}automation/v1/dataextracts?$page=${page}&$pageSize=${REST_PAGE_SIZE}`;
+        const data = await executeRestRequest(url, { headers: { "Authorization": `Bearer ${apiConfig.accessToken}` } });
+        items = data.items || [];
+        all.push(...items);
+        page++;
+        // Se para por elementos recibidos y no solo por count, por si la API recorta la página.
+        if (data.count && all.length >= data.count) break;
+    } while (items.length > 0);
+    return all;
+}
+
+/**
  * Obtiene el JSON estructurado de las opciones y reglas un Data Extract usando Automation v1.
  * @param {string} id - ID de la extracción.
  * @param {object} apiConfig - Configuración autenticada de la API.

@@ -1,0 +1,61 @@
+/* ============================================================
+   ACTIVIDAD DE USUARIO
+   ============================================================ */
+
+.ua-range-select { min-width: 170px; }
+
+.ua-intro { margin: -6px 0 12px; }
+
+/* La pestaña activa ocupa el alto disponible para que solo hagan scroll las filas. */
+#actividad-usuario-section .tab-content.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+#actividad-usuario-section .table-container {
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* `.sortable-header` pone position:relative y anula el sticky global de th;
+   este selector tiene más especificidad y restaura la cabecera fija. */
+#actividad-usuario-section .ua-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.ua-table td { font-size: 0.9em; word-wrap: break-word; }
+
+.ua-tab-count { font-weight: normal; color: var(--sf-text-muted); }
+
+/* Aviso por pestaña (errores de permisos, datos que la API no devuelve...). */
+.ua-notice {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border-radius: 6px;
+    font-size: 0.9em;
+    background: #fff4e5;
+    color: #8a5a00;
+    flex-shrink: 0;
+}
+.ua-notice.ua-notice-error { background: #fdecea; color: #b3261e; }
+:root[data-theme="dark"] .ua-notice { background: #3d2f10; color: #f0c066; }
+:root[data-theme="dark"] .ua-notice.ua-notice-error { background: #3d1f1c; color: #f0938c; }
+
+/* Panel plegable con el script de consola de Data Extensions. */
+.ua-de-capture {
+    flex-shrink: 0;
+    margin-bottom: 12px;
+    border: 1px solid var(--sf-border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    background: var(--sf-surface);
+}
+.ua-de-capture summary { cursor: pointer; font-weight: 600; color: var(--sf-text); }
+.ua-de-capture[open] summary { margin-bottom: 8px; }
+.ua-de-capture .audit-json-area { height: 80px; }
+
+.ua-empty-row td { color: var(--sf-text-muted); font-style: italic; }

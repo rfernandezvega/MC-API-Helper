@@ -1086,6 +1086,25 @@ export function detectPageReferences(page, pages, pagesByUrl) {
 }
 
 /**
+ * Devuelve los content blocks que referencia una página con ContentBlockById/Key/Name y valor
+ * literal (los Reference Content de los slots también se guardan así). Cada bloque una sola vez.
+ * @param {string} content - Código de la página con sus slots/bloques colocados.
+ * @returns {Array<{by:'Id'|'Key'|'Name', value:string}>}
+ */
+export function detectBlockReferences(content) {
+    const seen = new Map();
+    const re = /ContentBlockBy(Id|Key|Name)\s*\(\s*(?:"([^"]+)"|'([^']+)'|(\d+))\s*[,)]/gi;
+    for (const m of String(content || '').matchAll(re)) {
+        const by = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+        const value = (m[2] ?? m[3] ?? m[4] ?? '').trim();
+        if (!value || (by === 'Id' && !/^\d+$/.test(value))) continue;
+        const key = `${by}:${value.toLowerCase()}`;
+        if (!seen.has(key)) seen.set(key, { by, value });
+    }
+    return [...seen.values()];
+}
+
+/**
  * Construye el grafo de referencias entre todas las Cloud Pages: una arista por par
  * origen→destino con las formas en que se referencian, más las autorreferencias y los ids sin
  * resolver. La arista es de tipo llamada si alguna de sus referencias lo es; si todas son

@@ -333,6 +333,19 @@
 /* Enlace a la administración de usuarios de SFMC (antes style inline). */
 .um-sfmc-link { color: var(--sf-blue); font-weight: bold; cursor: pointer; }
 
+/* --- Buscador de permisos centrado en la fila de pestañas (solo en Detalle / Comparativa) --- */
+#users-perm-search-wrap {
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    transform: translateX(-50%);
+    display: none;
+}
+#users-perm-search { width: 280px; padding: 5px 10px; font-size: 12px; }
+
+/* Filas y categorías que no casan con el buscador. */
+.um-search-hidden { display: none !important; }
+
 /* Separación del botón de copiar respecto al bloque de código (antes style inline). */
 .um-copy-script-btn { margin-top: 8px; }
 
