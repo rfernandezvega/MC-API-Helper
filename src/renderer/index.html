@@ -32,7 +32,7 @@
 <!-- BUSCADOR EN LA PÁGINA (CTRL+F) -->
 <!-- ========================================================== -->
 <div id="find-in-page-box" style="display: none;">
-    <input type="text" id="find-input" placeholder="Buscar en la página...">
+    <input type="text" id="find-input" placeholder="Buscar en la vista...">
     <span id="find-results"></span>
     <button id="find-prev" title="Anterior">▲</button>
     <button id="find-next" title="Siguiente">▼</button>
@@ -998,7 +998,9 @@
 
 						<h4>Buscador de texto en la ventana</h4>
 						<ul>
-							<li>Permite buscar y navegar por el texto visible de la vista actual, como el buscador del navegador.</li>
+							<li><b>Ctrl+F</b> abre el buscador. Busca solo en el contenido de lo que estás viendo: si hay un popup abierto, en el popup; si no, en la vista activa. No tiene en cuenta menús, botones, pestañas, filtros ni cabeceras de tabla.</li>
+							<li>Busca mientras escribes, sin distinguir mayúsculas ni tildes. <b>Enter</b> o la flecha abajo van a la siguiente coincidencia, <b>Shift+Enter</b> o la flecha arriba a la anterior, y la vista se desplaza hasta ella. <b>Escape</b> lo cierra.</li>
+							<li>Si cambia lo que se ve (otra página de la tabla, un popup que se abre o se cierra), la siguiente pulsación vuelve a buscar sobre el contenido nuevo.</li>
 						</ul>
 
 						<h4>Visor de código</h4>
@@ -2384,6 +2386,7 @@
                 <ul class="changelog-items">
                     <li><span class="changelog-tag new">Nuevo</span> Usuarios: botón "Ver actividad" con lo que un usuario ha creado o modificado (contenidos, automatismos, actividades, Data Extensions y journeys).</li>
                     <li><span class="changelog-tag improved">Mejora</span> Usuarios: buscador de permisos en la vista Detalle / Comparativa.</li>
+                    <li><span class="changelog-tag improved">Mejora</span> Buscador Ctrl+F: busca solo en el contenido de la vista o popup que estás viendo (sin menús ni botones) y navega con Enter, Shift+Enter o las flechas.</li>
                     <li><span class="changelog-tag improved">Mejora</span> Referencias entre Cloud Pages: se distingue si una página llama a otra (redirección, formulario, enlace o petición HTTP, aunque la URL venga en una variable) o solo la menciona (la URL aparece como dato, texto o comentario). En el mapa las menciones salen en línea discontinua y se pueden ocultar.</li>
                     <li><span class="changelog-tag fix">Fix</span> Mapa de referencias: las flechas no mostraban la punta y las cajas se recortaban al moverlas.</li>
                     <li><span class="changelog-tag fix">Fix</span> Detalle de Cloud Page: las referencias a otras páginas ya no salen repetidas y se reconoce CloudPagesURL con parámetros.</li>

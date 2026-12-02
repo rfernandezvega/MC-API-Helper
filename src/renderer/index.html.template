@@ -32,7 +32,7 @@
 <!-- BUSCADOR EN LA PÁGINA (CTRL+F) -->
 <!-- ========================================================== -->
 <div id="find-in-page-box" style="display: none;">
-    <input type="text" id="find-input" placeholder="Buscar en la página...">
+    <input type="text" id="find-input" placeholder="Buscar en la vista...">
     <span id="find-results"></span>
     <button id="find-prev" title="Anterior">▲</button>
     <button id="find-next" title="Siguiente">▼</button>

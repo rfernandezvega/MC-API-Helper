@@ -36,6 +36,13 @@ export function init() {
 
     // --- 2. Navegación y Barras Laterales ---
     elements.mainMenu = document.getElementById('main-menu');
+    // Buscador Ctrl+F (find-in-view.js)
+    elements.findBox = document.getElementById('find-in-page-box');
+    elements.findInput = document.getElementById('find-input');
+    elements.findResults = document.getElementById('find-results');
+    elements.findPrevBtn = document.getElementById('find-prev');
+    elements.findNextBtn = document.getElementById('find-next');
+    elements.findCloseBtn = document.getElementById('find-close');
     elements.changelogList = document.getElementById('changelog-list');
     elements.allSections = document.querySelectorAll('#main-content > .section');
     elements.clientSelectorBtn = document.getElementById('clientSelectorBtn');

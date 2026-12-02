@@ -1054,6 +1054,12 @@ td a:hover { color: var(--sf-blue-dark); text-decoration: underline; }
     font-weight: normal;
 }
 
+/* Coincidencias del buscador (CSS Custom Highlight API, sin tocar el DOM de las vistas). */
+::highlight(find-in-view) { background-color: #fff176; color: #1b1b1b; }
+::highlight(find-in-view-active) { background-color: #ff9800; color: #1b1b1b; }
+:root[data-theme="dark"] ::highlight(find-in-view) { background-color: #8a7a1c; color: #fff; }
+:root[data-theme="dark"] ::highlight(find-in-view-active) { background-color: #e07b00; color: #fff; }
+
 #find-input::selection {
     background-color: var(--sf-blue); /* Un color de selección normal */
     color: white;
