@@ -307,6 +307,55 @@ export async function searchContentAssets(searchValue, apiConfig, searchType = '
     }
 }
 
+/** Campos ligeros que bastan para listar la actividad de un usuario sobre los contenidos. */
+const USER_ACTIVITY_ASSET_FIELDS = ["id", "name", "customerKey", "assetType", "category", "createdBy", "modifiedBy", "createdDate", "modifiedDate"];
+
+/**
+ * Busca los contenidos de la BU activa que un usuario ha creado o modificado desde una fecha.
+ * Primero pide a la API el filtro por usuario (createdBy.id / modifiedBy.id). Si la API lo rechaza
+ * o no devuelve nada, repite la búsqueda solo por fecha y deja el filtro por usuario al llamador,
+ * porque no está garantizado que el id de usuario del asset coincida con el de AccountUser.
+ * @param {string|number} userId - ID del usuario (AccountUser.ID).
+ * @param {string} sinceIso - Fecha mínima de modificación en ISO (yyyy-mm-ddThh:mm:ss).
+ * @param {object} apiConfig - Configuración autenticada de la API.
+ * @returns {Promise<{items: Array, serverFiltered: boolean}>} Assets encontrados y si los filtró ya la API.
+ */
+export async function searchAssetsByUser(userId, sinceIso, apiConfig) {
+    const dateQuery = { "property": "modifiedDate", "simpleOperator": "greaterThan", "value": sinceIso };
+    const numericId = Number(userId);
+    const userQuery = {
+        "leftOperand": {
+            "leftOperand": { "property": "createdBy.id", "simpleOperator": "equal", "value": numericId },
+            "logicalOperator": "OR",
+            "rightOperand": { "property": "modifiedBy.id", "simpleOperator": "equal", "value": numericId }
+        },
+        "logicalOperator": "AND",
+        "rightOperand": dateQuery
+    };
+
+    // Con el filtro solo por fecha pueden salir miles de assets: sus respuestas saturarían el panel de logs.
+    setSilentResponses(true);
+    try {
+        if (!isNaN(numericId)) {
+            try {
+                const items = await executePaginatedQuery(userQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500);
+                if (items.length > 0) {
+                    logger.logMessage(`Contenidos: la API devolvió ${items.length} asset(s) filtrados por usuario.`);
+                    return { items, serverFiltered: true };
+                }
+                logger.logMessage('Contenidos: el filtro por usuario no devolvió resultados; se repite la búsqueda solo por fecha.');
+            } catch (error) {
+                logger.logMessage(`Contenidos: la API no acepta el filtro por usuario (${error.message}); se repite la búsqueda solo por fecha.`);
+            }
+        }
+        const items = await executePaginatedQuery(dateQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500);
+        logger.logMessage(`Contenidos: ${items.length} asset(s) modificados en el periodo; se filtran por usuario en la aplicación.`);
+        return { items, serverFiltered: false };
+    } finally {
+        setSilentResponses(false);
+    }
+}
+
 /**
  * Recupera el detalle completo de un asset por su ID.
  */

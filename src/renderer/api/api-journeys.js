@@ -128,6 +128,30 @@ export async function fetchJourneyDetailsById(journeyId, apiConfig) {
 }
 
 /**
+ * Recupera el historial de auditoría de un journey (todas sus versiones): quién y cuándo lo creó,
+ * guardó, publicó, detuvo o borró. Pausar y reanudar no quedan registrados.
+ * @param {string} journeyKey - Key del journey (común a todas sus versiones).
+ * @param {object} apiConfig - Configuración autenticada de la API.
+ * @param {string} [action='all'] - 'all', 'create', 'modify', 'publish', 'stop' o 'delete'.
+ * @returns {Promise<Array>} Entradas del historial ({ action, user: {name, userId}, timeStamp, versionNumber... }).
+ */
+export async function fetchJourneyAuditLog(journeyKey, apiConfig, action = 'all') {
+    const baseUrl = `${apiConfig.restUri}interaction/v1/interactions/key:${encodeURIComponent(journeyKey)}/audit/${action}`;
+    const pageSize = 200;
+    const all = [];
+    for (let page = 1; ; page++) {
+        const data = await executeRestRequest(`${baseUrl}?$page=${page}&$pageSize=${pageSize}`,
+            { headers: { "Authorization": `Bearer ${apiConfig.accessToken}` } });
+        const items = Array.isArray(data) ? data : (data.items || []);
+        all.push(...items);
+        // Se para por count y también por página incompleta, por si la API ignora el tamaño pedido.
+        const total = data.count || 0;
+        if (items.length === 0 || all.length >= total || items.length < (data.pageSize || pageSize)) break;
+    }
+    return all;
+}
+
+/**
  * Obtiene la configuración de un origen de entrada (Event Definition) por su ID.
  * @param {string} eventDefId - ID del Event Definition.
  * @param {object} apiConfig - Configuración autenticada de la API.

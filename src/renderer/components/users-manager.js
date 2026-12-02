@@ -23,6 +23,8 @@ let onlyDiffsActive = false;
 let isExpanded = true;
 
 let getAuthenticatedConfig;
+let getPrincipalApiConfig;
+let showUserActivityView;
 let _bound = false;
 
 // Controladores reutilizables de ordenación y paginación (WP-4/WP-5). Se instancian
@@ -34,8 +36,14 @@ let paginator = null;
 // ============================================================
 // INIT — solo guarda dependencias
 // ============================================================
+/**
+ * Guarda las dependencias inyectadas desde app.js.
+ * @param {object} dependencies - { getAuthenticatedConfig, getPrincipalApiConfig, showUserActivityView(user) }.
+ */
 export function init(dependencies) {
     getAuthenticatedConfig = dependencies.getAuthenticatedConfig;
+    getPrincipalApiConfig = dependencies.getPrincipalApiConfig;
+    showUserActivityView = dependencies.showUserActivityView;
 }
 
 // _bind se llama en view() cuando la sección ya es visible
@@ -46,6 +54,7 @@ function _bind() {
     $id('refreshUsersBtn')       ?.addEventListener('click', refreshData);
     $id('downloadUsersCsvBtn')   ?.addEventListener('click', downloadCSV);
     $id('prepareCapturBtn')      ?.addEventListener('click', generateInstructions);
+    elements.userActivityBtn     ?.addEventListener('click', openUserActivity);
     $id('userSearchInput')       ?.addEventListener('input', renderUserTable);
     $id('btn-toggle-diffs')      ?.addEventListener('click', toggleDiffFilter);
     $id('btn-expand-perms')      ?.addEventListener('click', toggleExpandCollapse);
@@ -53,6 +62,7 @@ function _bind() {
     $id('users-role-dropdown-trigger')?.addEventListener('click', toggleRoleDropdown);
     $id('users-copy-script-btn') ?.addEventListener('click', copyScript);
     $id('users-json-input')      ?.addEventListener('input', e => processImportedData(e.target.value.trim()));
+    elements.usersPermSearch     ?.addEventListener('input', applyPermSearch);
 
     // Ordenación — controlador reutilizable enganchado al thead de esta sección.
     // 'lastLogin' es la única columna de fecha; el resto se ordenan como texto.
@@ -106,9 +116,10 @@ function switchTab(tabId) {
     $(`[data-um-tab="${tabId}"]`)?.classList.add('um-tab-active');
     $id(tabId)?.classList.add('um-tab-content-active');
 
+    const showDetailControls = tabId === 'tab-user-detail' && importedData.length > 0;
     const expandControls = $id('users-expand-controls');
-    if (expandControls)
-        expandControls.style.display = (tabId === 'tab-user-detail' && importedData.length > 0) ? 'flex' : 'none';
+    if (expandControls) expandControls.style.display = showDetailControls ? 'flex' : 'none';
+    if (elements.usersPermSearchWrap) elements.usersPermSearchWrap.style.display = showDetailControls ? 'block' : 'none';
 }
 
 // ============================================================
@@ -141,7 +152,10 @@ async function refreshData() {
     logger.startLogBuffering();
     mcApiService.setLogger(logger);
     try {
-        const apiConfig = await getAuthenticatedConfig();
+        // Los usuarios viven en la cuenta Enterprise: desde una BU hija el Retrieve no los
+        // devuelve, así que se piden con el token de la BU principal. Sus ids son los mismos en
+        // todas las BUs, por lo que la actividad se sigue consultando en la BU activa.
+        const apiConfig = getPrincipalApiConfig ? await getPrincipalApiConfig() : await getAuthenticatedConfig();
         const rawUsers = await mcApiService.fetchAllUsers(apiConfig);
 
         usersMasterList = rawUsers.map(u => ({
@@ -466,6 +480,34 @@ function renderImportedView() {
     });
 
     setExpandControlsVisible(true);
+    applyPermSearch();
+}
+
+/**
+ * Filtra los permisos mostrados por el texto del buscador: una fila se ve si su nombre o el de su
+ * categoría contienen el texto. Las categorías sin filas visibles se ocultan, teniendo en cuenta
+ * también el filtro "Solo Diferencias", y las que tienen coincidencias se despliegan.
+ */
+function applyPermSearch() {
+    const term = (elements.usersPermSearch?.value || '').trim().toLowerCase();
+    $$('#users-permissions-container .um-perm-cat').forEach(cat => {
+        const catName = (cat.querySelector('.um-cat-title span')?.textContent || '').toLowerCase();
+        const catMatches = !term || catName.includes(term);
+        let visibleRows = 0;
+        cat.querySelectorAll('.um-perm-row').forEach(row => {
+            const permName = (row.querySelector('.um-p-name')?.textContent || '').toLowerCase();
+            const matches = catMatches || permName.includes(term);
+            row.classList.toggle('um-search-hidden', !matches);
+            if (matches && (!onlyDiffsActive || row.classList.contains('um-diff'))) visibleRows++;
+        });
+        cat.classList.toggle('um-search-hidden', Boolean(term) && visibleRows === 0);
+        if (term && visibleRows > 0) {
+            const list = cat.querySelector('.um-perm-list');
+            const icon = cat.querySelector('.um-t-icon');
+            if (list) list.style.display = 'block';
+            if (icon) icon.textContent = '[-]';
+        }
+    });
 }
 
 // ============================================================
@@ -487,15 +529,26 @@ function downloadCSV() {
 // ============================================================
 // HELPERS
 // ============================================================
+/** Habilita los botones de cabecera según la selección (la actividad solo con un único usuario). */
 function updateButtons() {
     const btn = $id('prepareCapturBtn');
     if (btn) btn.disabled = selectedUserIds.length === 0;
+    if (elements.userActivityBtn) elements.userActivityBtn.disabled = selectedUserIds.length !== 1;
+}
+
+/** Abre la vista de actividad del único usuario seleccionado. */
+function openUserActivity() {
+    if (selectedUserIds.length !== 1 || !showUserActivityView) return;
+    const user = usersMasterList.find(u => u.id === selectedUserIds[0]);
+    if (user) showUserActivityView(user);
 }
 
 function setExpandControlsVisible(show) {
     const el = $id('users-expand-controls');
     if (el) el.style.display = show ? 'flex' : 'none';
+    if (elements.usersPermSearchWrap) elements.usersPermSearchWrap.style.display = show ? 'block' : 'none';
     if (!show) {
+        if (elements.usersPermSearch) elements.usersPermSearch.value = '';
         const td = $id('btn-toggle-diffs');
         const ep = $id('btn-expand-perms');
         if (td) { td.classList.remove('um-active-filter'); td.textContent = 'Solo Diferencias'; }
@@ -508,6 +561,7 @@ function toggleDiffFilter() {
     $id('users-permissions-container')?.classList.toggle('um-only-diffs', onlyDiffsActive);
     const btn = $id('btn-toggle-diffs');
     if (btn) { btn.classList.toggle('um-active-filter', onlyDiffsActive); btn.textContent = onlyDiffsActive ? 'Mostrar Todo' : 'Solo Diferencias'; }
+    applyPermSearch();
 }
 
 function toggleExpandCollapse() {

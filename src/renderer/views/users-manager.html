@@ -3,6 +3,7 @@
         <button class="back-button">← Atrás</button>
         <div class="header-actions">
             <button id="downloadUsersCsvBtn" class="action-button download-btn">Descargar Usuarios</button>
+            <button id="userActivityBtn" class="action-button" disabled title="Selecciona un único usuario">Ver actividad</button>
             <button id="prepareCapturBtn" class="action-button" disabled>Preparar Captura</button>
         </div>
     </div>
@@ -15,6 +16,9 @@
         <div class="um-tab-buttons">
             <button class="um-tab-button um-tab-active" data-um-tab="tab-user-list">Lista de Usuarios</button>
             <button class="um-tab-button" id="tab-perms-detail-btn" data-um-tab="tab-user-detail" disabled>Detalle / Comparativa</button>
+        </div>
+        <div id="users-perm-search-wrap">
+            <input type="text" id="users-perm-search" class="filter-input" placeholder="Buscar permiso o categoría...">
         </div>
         <div id="users-expand-controls">
             <button id="btn-toggle-diffs" class="um-mini-btn">Solo Diferencias</button>

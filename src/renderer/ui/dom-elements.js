@@ -15,6 +15,10 @@ export function init() {
     elements.customAlertMessage = document.getElementById('custom-alert-message');
     elements.customAlertCloseBtn = document.getElementById('custom-alert-close-btn');
     elements.customConfirmModal = document.getElementById('custom-confirm-modal');
+    elements.choiceModal = document.getElementById('choice-modal');
+    elements.choiceModalTitle = document.getElementById('choice-modal-title');
+    elements.choiceModalMessage = document.getElementById('choice-modal-message');
+    elements.choiceModalActions = document.getElementById('choice-modal-actions');
     elements.customConfirmMessage = document.getElementById('custom-confirm-message');
     elements.customConfirmOkBtn = document.getElementById('custom-confirm-ok-btn');
     elements.customConfirmCancelBtn = document.getElementById('custom-confirm-cancel-btn');
@@ -36,6 +40,13 @@ export function init() {
 
     // --- 2. Navegación y Barras Laterales ---
     elements.mainMenu = document.getElementById('main-menu');
+    // Buscador Ctrl+F (find-in-view.js)
+    elements.findBox = document.getElementById('find-in-page-box');
+    elements.findInput = document.getElementById('find-input');
+    elements.findResults = document.getElementById('find-results');
+    elements.findPrevBtn = document.getElementById('find-prev');
+    elements.findNextBtn = document.getElementById('find-next');
+    elements.findCloseBtn = document.getElementById('find-close');
     elements.changelogList = document.getElementById('changelog-list');
     elements.allSections = document.querySelectorAll('#main-content > .section');
     elements.clientSelectorBtn = document.getElementById('clientSelectorBtn');
@@ -542,6 +553,53 @@ export function init() {
     elements.tabPermsDetailBtn = document.getElementById('tab-perms-detail-btn');
     elements.btnToggleDiffs = document.getElementById('btn-toggle-diffs');
     elements.btnExpandPerms = document.getElementById('btn-expand-perms');
+    elements.usersPermSearchWrap = document.getElementById('users-perm-search-wrap');
+    elements.usersPermSearch = document.getElementById('users-perm-search');
+    elements.userActivityBtn = document.getElementById('userActivityBtn');
+
+    // --- 26b. ACTIVIDAD DE USUARIO ---
+    elements.userActivityRange = document.getElementById('userActivityRange');
+    elements.userActivityRefreshBtn = document.getElementById('userActivityRefreshBtn');
+    elements.userActivityDownloadBtn = document.getElementById('userActivityDownloadBtn');
+    elements.uaTabButtons = document.querySelectorAll('#actividad-usuario-section .tab-button');
+    elements.userActivityTitle = document.getElementById('userActivityTitle');
+    elements.uaDeCapture = document.getElementById('uaDeCapture');
+    elements.uaDeCbLink = document.getElementById('uaDeCbLink');
+    elements.uaDeScriptPre = document.getElementById('uaDeScriptPre');
+    elements.uaDeCopyScriptBtn = document.getElementById('uaDeCopyScriptBtn');
+    elements.uaDeJsonInput = document.getElementById('uaDeJsonInput');
+    elements.uaTabs = {
+        contents: {
+            tbody: document.getElementById('uaTbodyContents'),
+            notice: document.getElementById('uaNoticeContents'),
+            count: document.getElementById('uaCountContents')
+        },
+        packages: {
+            tbody: document.getElementById('uaTbodyPackages'),
+            notice: document.getElementById('uaNoticePackages'),
+            count: document.getElementById('uaCountPackages')
+        },
+        automations: {
+            tbody: document.getElementById('uaTbodyAutomations'),
+            notice: document.getElementById('uaNoticeAutomations'),
+            count: document.getElementById('uaCountAutomations')
+        },
+        activities: {
+            tbody: document.getElementById('uaTbodyActivities'),
+            notice: document.getElementById('uaNoticeActivities'),
+            count: document.getElementById('uaCountActivities')
+        },
+        dataExtensions: {
+            tbody: document.getElementById('uaTbodyDes'),
+            notice: document.getElementById('uaNoticeDes'),
+            count: document.getElementById('uaCountDes')
+        },
+        journeys: {
+            tbody: document.getElementById('uaTbodyJourneys'),
+            notice: document.getElementById('uaNoticeJourneys'),
+            count: document.getElementById('uaCountJourneys')
+        }
+    };
 
     // --- 27. GENERADOR ERD ---
     elements.erdSection = document.getElementById('erd-generator-section');

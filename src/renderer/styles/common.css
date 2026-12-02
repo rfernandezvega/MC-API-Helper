@@ -918,6 +918,7 @@ td a:hover { color: var(--sf-blue-dark); text-decoration: underline; }
 }
 .modal-content h3 { margin-top: 0; font-size: 17px; font-weight: 700; color: var(--sf-text); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; }
+.choice-modal-message { line-height: 1.6; color: var(--sf-text-soft); }
 /* El overlay del loader que vivirá dentro de la modal */
 .modal-loader-overlay {
   position: absolute;
@@ -1053,6 +1054,12 @@ td a:hover { color: var(--sf-blue-dark); text-decoration: underline; }
     font-size: 24px;
     font-weight: normal;
 }
+
+/* Coincidencias del buscador (CSS Custom Highlight API, sin tocar el DOM de las vistas). */
+::highlight(find-in-view) { background-color: #fff176; color: #1b1b1b; }
+::highlight(find-in-view-active) { background-color: #ff9800; color: #1b1b1b; }
+:root[data-theme="dark"] ::highlight(find-in-view) { background-color: #8a7a1c; color: #fff; }
+:root[data-theme="dark"] ::highlight(find-in-view-active) { background-color: #e07b00; color: #fff; }
 
 #find-input::selection {
     background-color: var(--sf-blue); /* Un color de selección normal */

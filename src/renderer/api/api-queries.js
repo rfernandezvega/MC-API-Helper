@@ -221,6 +221,8 @@ export async function fetchQueryDefinitionDetails(queryObjectId, apiConfig) {
             <Properties>DataExtensionTarget.Name</Properties>
             <Properties>DataExtensionTarget.CustomerKey</Properties>
             <Properties>CategoryID</Properties>
+            <Properties>CreatedDate</Properties>
+            <Properties>ModifiedDate</Properties>
 
             <Filter xsi:type="ComplexFilterPart">
             <LeftOperand xsi:type="SimpleFilterPart">
@@ -253,6 +255,8 @@ export async function fetchQueryDefinitionDetails(queryObjectId, apiConfig) {
         updateType: resultNode.querySelector("TargetUpdateType")?.textContent,
         // Se acota con ":scope >" para no confundirlo con nodos anidados del target.
         categoryId: resultNode.querySelector(":scope > CategoryID")?.textContent,
+        createdDate: resultNode.querySelector(":scope > CreatedDate")?.textContent || null,
+        modifiedDate: resultNode.querySelector(":scope > ModifiedDate")?.textContent || null,
         targetDE: {
             name: resultNode.querySelector("DataExtensionTarget > Name")?.textContent,
             key: resultNode.querySelector("DataExtensionTarget > CustomerKey")?.textContent

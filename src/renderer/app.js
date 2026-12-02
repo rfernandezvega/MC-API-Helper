@@ -14,6 +14,7 @@ import elements, { init as initDomElements } from './ui/dom-elements.js'; // Obj
 import * as ui from './ui/ui-helpers.js';                           // Funciones de ayuda para la UI (modales, bloqueo de pantalla, etc.).
 import * as logger from './ui/logger.js';                           // Gestor del panel de logs.
 import * as copyUtils from './ui/copy-utils.js';                    // Botón común de copiar código/queries al portapapeles.
+import { initFindInView, closeFindBox } from './ui/find-in-view.js'; // Buscador Ctrl+F limitado a la vista o popup visible.
 
 // Módulos de Funcionalidades (Componentes)
 // Cada módulo encapsula la lógica de una sección específica de la aplicación.
@@ -40,6 +41,7 @@ import * as scriptTextFinder from './components/script-text-finder.js';
 import * as automationAnalyzer from './components/automation-analyzer.js';
 import * as journeyAnalyzer from './components/journey-analyzer.js';
 import * as usersManager from './components/users-manager.js';
+import * as userActivity from './components/user-activity.js';
 import * as erdGenerator from './components/erd-generator.js';
 import * as sendManagement from './components/sendManagement.js';
 import * as auditManager from './components/audit-manager.js';
@@ -92,6 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			'gestion-cloudpages-section': 'gestionCloudPages',
 			'gestion-contenidos-section': 'gestionContenidos',
 			'gestion-usuarios-section': 'usuarios',
+			'actividad-usuario-section': 'usuarios',
 			'erd-generator-section': 'erdGenerator',
 			'sendManagement-section': 'sendManagement',
 			'carpetas-section': 'carpetas',
@@ -117,8 +120,8 @@ document.addEventListener('DOMContentLoaded', function () {
 	 */
 	function showSection(sectionId) {
 		// Cierra el cuadro de búsqueda si está abierto para evitar estado inconsistente.
-		if (window.closeFindBox && document.getElementById('find-in-page-box').style.display !== 'none') {
-			window.closeFindBox();
+		if (elements.findBox && elements.findBox.style.display !== 'none') {
+			closeFindBox();
 		}
 
 		// Delega en el ui-helper, pasándole el historial para que lo pueda modificar.
@@ -213,6 +216,26 @@ document.addEventListener('DOMContentLoaded', function () {
 		apiConfig.businessUnit = elements.activeMidInput.value.trim();
 		return apiConfig;
 	}
+
+	/**
+	 * Obtiene un token de la BU principal del cliente activo (la del login, normalmente la Enterprise)
+	 * aunque haya una BU hija activa. Los usuarios se gestionan a nivel Enterprise y desde una hija
+	 * el Retrieve de AccountUser no los devuelve. No toca los campos de sesión de la UI, que siguen
+	 * reflejando la BU activa.
+	 * @returns {Promise<object>} Configuración de API autenticada contra la BU principal.
+	 */
+	async function getPrincipalApiConfig() {
+		const ctx = orgManager.getActiveContext();
+		if (!ctx.principalMid || String(ctx.principalMid) === String(ctx.mid)) {
+			return getAuthenticatedConfig();
+		}
+		const apiConfig = await window.electronAPI.getApiConfig(ctx.clientName, ctx.principalMid);
+		if (!apiConfig || !apiConfig.accessToken) {
+			throw new Error("No se pudo obtener sesión en la BU principal del cliente. Inicia sesión de nuevo.");
+		}
+		apiConfig.businessUnit = String(ctx.principalMid);
+		return apiConfig;
+	}
 	
 	/**
 	 * Recopila el contenido de todos los paneles de log, lo formatea en un
@@ -250,89 +273,6 @@ document.addEventListener('DOMContentLoaded', function () {
 		URL.revokeObjectURL(url); // Liberar memoria
 	}
 
-	/**
-	 * Configura toda la lógica para la funcionalidad de "Buscar en la página" (Ctrl+F).
-	 */
-	function setupFindInPage() {
-		const findBox = document.getElementById('find-in-page-box');
-		const findInput = document.getElementById('find-input');
-		const findResults = document.getElementById('find-results');
-		const findPrevBtn = document.getElementById('find-prev');
-		const findNextBtn = document.getElementById('find-next');
-		const findCloseBtn = document.getElementById('find-close');
-
-		// --- FUNCIÓN DE BÚSQUEDA DIRECTA Y SIMPLE ---
-		const performSearch = (text, options = {}) => {
-			if (text) {
-				window.electronAPI.findInPage(text, options);
-			}
-		};
-
-		const closeFindBox = () => {
-			findBox.style.display = 'none';
-			window.electronAPI.stopFindInPage();
-			findInput.value = '';
-			findResults.textContent = '';
-		};
-		
-		// --- EVENT LISTENERS ---
-
-		// Abrir la caja de búsqueda con Ctrl+F
-		document.addEventListener('keydown', (e) => {
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-				e.preventDefault();
-				findBox.style.display = 'flex';
-				findInput.select();
-				findInput.focus();
-			}
-			// Cerrar con Escape
-			if (e.key === 'Escape' && findBox.style.display === 'flex') {
-				e.preventDefault();
-				closeFindBox();
-			}
-		});
-
-		// El listener principal: se activa al pulsar Enter en el input
-		findInput.addEventListener('keydown', (e) => {
-			if (e.key !== 'Enter') return;
-			e.preventDefault();
-			const searchText = findInput.value.trim();
-			if (searchText) {
-				// Inicia una nueva búsqueda o navega si el texto es el mismo
-				performSearch(searchText, { findNext: true, forward: !e.shiftKey });
-			}
-		});
-
-		// Botones de navegación: siempre usan el texto actual del input
-		findPrevBtn.addEventListener('click', () => {
-			performSearch(findInput.value.trim(), { findNext: true, forward: false });
-		});
-
-		findNextBtn.addEventListener('click', () => {
-			performSearch(findInput.value.trim(), { findNext: true, forward: true });
-		});
-
-		findCloseBtn.addEventListener('click', closeFindBox);
-
-		// LISTENER DE RESPUESTA: Directo y sin condiciones complicadas.
-		// Simplemente muestra lo que Electron le dice.
-		window.electronAPI.onFindReply((result) => {
-			if (result.finalUpdate) {
-				const searchText = findInput.value.trim();
-				if (searchText) {
-					if (result.matches > 0) {
-						findResults.textContent = `${result.activeMatchOrdinal} de ${result.matches}`;
-					} else {
-						findResults.textContent = 'Sin resultados';
-					}
-				} else {
-					findResults.textContent = ''; // Limpia si el cuadro está vacío
-				}
-			}
-		});
-		
-		window.closeFindBox = closeFindBox;
-	}
 
 	// ==========================================================
 	// --- EVENT LISTENERS GLOBALES ---
@@ -604,6 +544,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			journeyAnalyzer,
 			contentManager,
 			usersManager,
+			userActivity,
 			auditManager
 		});
 
@@ -640,7 +581,15 @@ document.addEventListener('DOMContentLoaded', function () {
 		});
 		folderCreator.init({ getAuthenticatedConfig });
 		contentManager.init({ getAuthenticatedConfig });
-		usersManager.init({ getAuthenticatedConfig });
+		usersManager.init({
+			getAuthenticatedConfig,
+			getPrincipalApiConfig,
+			showUserActivityView: (user) => {
+				showSection('actividad-usuario-section');
+				userActivity.view(user);
+			}
+		});
+		userActivity.init({ getAuthenticatedConfig });
 		erdGenerator.init({ getAuthenticatedConfig });
 		sendManagement.init({ getAuthenticatedConfig });
 		auditManager.init({ getAuthenticatedConfig });
@@ -666,7 +615,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			}
 		}
 
-		setupFindInPage();
+		initFindInView();
 
 		// CARGAMOS VERSIÓN
         (async () => {

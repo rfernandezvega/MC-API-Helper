@@ -1,0 +1,160 @@
+<!-- Vista: Actividad de un usuario (se abre desde Gestión de Usuarios) -->
+<div id="actividad-usuario-section" class="section">
+    <div class="section-header">
+        <button class="back-button">← Atrás</button>
+        <div class="header-actions">
+            <select id="userActivityRange" class="filter-input ua-range-select">
+                <option value="30">Últimos 30 días</option>
+                <option value="90" selected>Últimos 90 días</option>
+                <option value="180">Últimos 180 días</option>
+                <option value="365">Último año</option>
+            </select>
+            <button id="userActivityRefreshBtn" class="action-button">Consultar</button>
+            <button id="userActivityDownloadBtn" class="action-button download-btn" disabled>Descargar</button>
+        </div>
+    </div>
+
+    <h2>Actividad de usuario <span id="userActivityTitle" class="u-title-hint"></span></h2>
+    <p class="u-hint ua-intro">Lo que el usuario ha creado o modificado en la BU activa durante el periodo elegido. En Actividades, los Data Extracts salen por su autor; el resto (queries, scripts, imports...) no lo indican en la API y se listan las que contienen los automatismos que creó o modificó el usuario. Las Data Extensions salen de la última auditoría o del script de consola.</p>
+
+    <div class="tabs-container">
+        <div class="tab-buttons">
+            <button class="tab-button active" data-tab="ua-tab-contents">Contenidos/Landings <span id="uaCountContents" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-packages">Paquetes <span id="uaCountPackages" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-automations">Automatismos <span id="uaCountAutomations" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-activities">Actividades <span id="uaCountActivities" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-des">Data Extensions <span id="uaCountDes" class="ua-tab-count"></span></button>
+            <button class="tab-button" data-tab="ua-tab-journeys">Journeys <span id="uaCountJourneys" class="ua-tab-count"></span></button>
+        </div>
+
+        <!-- Pestaña: Contenidos -->
+        <div id="ua-tab-contents" class="tab-content active">
+            <div id="uaNoticeContents" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-contents" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Tipo</th>
+                            <th class="sortable-header" data-sort-by="folder">Carpeta</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyContents"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Paquetes (Package Manager) -->
+        <div id="ua-tab-packages" class="tab-content">
+            <div id="uaNoticePackages" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-packages" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Tipo</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyPackages"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Automatismos -->
+        <div id="ua-tab-automations" class="tab-content">
+            <div id="uaNoticeAutomations" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-automations" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Estado</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyAutomations"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Actividades de Automation Studio -->
+        <div id="ua-tab-activities" class="tab-content">
+            <div id="uaNoticeActivities" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-activities" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="type">Tipo</th>
+                            <th class="sortable-header" data-sort-by="automation">Automatismo</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyActivities"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Data Extensions (datos de la auditoría o del script de consola) -->
+        <div id="ua-tab-des" class="tab-content">
+            <div id="uaNoticeDes" class="ua-notice" hidden></div>
+            <details id="uaDeCapture" class="ua-de-capture">
+                <summary>Obtener las Data Extensions del usuario con el script de consola</summary>
+                <p class="u-hint">La API no indica quién creó o modificó una Data Extension, así que se usa el mismo script que la auditoría, filtrado por este usuario. Abre <a id="uaDeCbLink" href="#" class="external-link">este enlace</a> con la sesión de SFMC iniciada (si te pide login y acabas en Contact Builder, vuelve a abrirlo): debe quedarse en una página de datos de <b>marketingcloudapps.com</b>. Ejecuta ahí el script en la consola del navegador (F12) y pega abajo el JSON que muestra al terminar. Recorre todas las carpetas, así que puede tardar varios minutos.</p>
+                <div class="audit-prompt-card">
+                    <div class="audit-prompt-head">
+                        <span class="audit-prompt-label">Script — pegar en la consola del navegador (F12) estando en Contact Builder</span>
+                        <button id="uaDeCopyScriptBtn" class="audit-prompt-copy">Copiar script</button>
+                    </div>
+                    <pre id="uaDeScriptPre" class="audit-prompt-pre"></pre>
+                </div>
+                <label class="audit-json-label" for="uaDeJsonInput">JSON obtenido del script:</label>
+                <textarea id="uaDeJsonInput" class="audit-json-area" placeholder="Pega aquí el JSON de Data Extensions..."></textarea>
+            </details>
+            <div class="table-container">
+                <table id="ua-table-des" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="key">Clave</th>
+                            <th class="sortable-header" data-sort-by="folder">Carpeta</th>
+                            <th class="sortable-header" data-sort-by="createdDate">Creado</th>
+                            <th class="sortable-header" data-sort-by="modifiedDate">Modificado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyDes"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pestaña: Journeys -->
+        <div id="ua-tab-journeys" class="tab-content">
+            <div id="uaNoticeJourneys" class="ua-notice" hidden></div>
+            <div class="table-container">
+                <table id="ua-table-journeys" class="ua-table">
+                    <thead>
+                        <tr>
+                            <th class="sortable-header" data-sort-by="lastDate">Fecha</th>
+                            <th class="sortable-header" data-sort-by="action">Acción</th>
+                            <th class="sortable-header" data-sort-by="name">Nombre</th>
+                            <th class="sortable-header" data-sort-by="version">Versión</th>
+                            <th class="sortable-header" data-sort-by="type">Estado actual</th>
+                        </tr>
+                    </thead>
+                    <tbody id="uaTbodyJourneys"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

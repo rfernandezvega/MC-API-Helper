@@ -912,6 +912,55 @@ function manageModalZIndex(modalElement) {
 }
 
 /**
+ * Muestra un modal para elegir entre varias opciones, siempre con un botón Cancelar. También se
+ * cancela con Escape o haciendo clic fuera del cuadro.
+ * @param {object} opts
+ * @param {string} opts.title - Título del modal.
+ * @param {string} [opts.message] - Texto explicativo bajo el título.
+ * @param {Array<{value: string, label: string}>} opts.choices - Opciones; la última se resalta como principal.
+ * @returns {Promise<string|null>} El value de la opción elegida, o null si se cancela.
+ */
+export function showChoiceModal({ title, message = '', choices }) {
+    return new Promise(resolve => {
+        const modal = elements.choiceModal;
+        elements.choiceModalTitle.textContent = title;
+        elements.choiceModalMessage.textContent = message;
+        elements.choiceModalMessage.hidden = !message;
+
+        const actions = elements.choiceModalActions;
+        actions.innerHTML = '';
+        const controller = new AbortController();
+        const { signal } = controller;
+
+        const cleanup = (value) => {
+            controller.abort();
+            modal.style.display = 'none';
+            resolve(value);
+        };
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'action-button cancel-btn';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.addEventListener('click', () => cleanup(null), { signal });
+        actions.appendChild(cancelBtn);
+
+        choices.forEach((choice, i) => {
+            const btn = document.createElement('button');
+            btn.className = i === choices.length - 1 ? 'action-button activate-btn' : 'action-button';
+            btn.textContent = choice.label;
+            btn.addEventListener('click', () => cleanup(choice.value), { signal });
+            actions.appendChild(btn);
+        });
+
+        modal.addEventListener('click', (e) => { if (e.target === modal) cleanup(null); }, { signal });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cleanup(null); }, { signal });
+
+        manageModalZIndex(modal);
+        modal.style.display = 'flex';
+    });
+}
+
+/**
  * Muestra un modal genérico.
  * @param {HTMLElement} modalElement - El elemento del overlay del modal a mostrar.
  */
