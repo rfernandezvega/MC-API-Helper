@@ -24,6 +24,8 @@ const rowsByTab = { contents: [], packages: [], automations: [], activities: [],
 // JSON de DEs pegado desde el script, ligado al contexto y usuario para no mezclar BUs ni usuarios.
 let pastedDes = null; // { cacheKey, userId, items }
 const sorters = {};
+// En Journeys, false muestra solo la última acción del usuario en cada journey; true, todas.
+let journeysShowAll = false;
 
 // Columnas de cada tabla: clave de la fila y si se pinta como fecha.
 const COLUMNS = {
@@ -70,6 +72,8 @@ function _bind() {
     elements.uaDeCbLink?.addEventListener('click', ui.handleExternalLink);
     elements.uaDeCopyScriptBtn?.addEventListener('click', copyDeScript);
     elements.uaDeJsonInput?.addEventListener('input', handleDeJsonPaste);
+    elements.uaTabs?.journeys?.detailBtn?.addEventListener('click', toggleJourneysDetail);
+    updateJourneysDetailButton();
 
     Object.keys(TABLE_IDS).forEach(tab => {
         sorters[tab] = createTableSorter({
@@ -193,6 +197,19 @@ function isCurrentUser(owner) {
     });
 }
 
+/**
+ * Clasifica un asset según si es compartido.
+ * @param {object} asset - Asset devuelto por la búsqueda de contenidos.
+ * @returns {'external'|'out'|null} 'external' si pertenece a otra BU (Shared Content de la
+ *   principal), 'out' si es de la BU activa y lo comparte con otras, null si no es compartido.
+ */
+function isSharedAsset(asset) {
+    const activeMid = elements.activeMidInput?.value?.trim();
+    if (asset.memberId && activeMid && String(asset.memberId) !== activeMid) return 'external';
+    const sharedWith = Array.isArray(asset.sharingProperties?.sharedWith) && asset.sharingProperties.sharedWith.length > 0;
+    return sharedWith ? 'out' : null;
+}
+
 /** Devuelve true si el elemento trae algún campo de autoría, para avisar cuando la API no lo da. */
 function hasOwnerInfo(item) {
     return Boolean(item.createdBy || item.modifiedBy);
@@ -248,11 +265,21 @@ async function loadActivity() {
             const rows = items.filter(a => !isPackage(a)).map(a => toActivityRow(a, sinceTime, {
                 name: a.name || '---',
                 type: a.assetType?.displayName || a.assetType?.name || '---',
-                folderId: a.category?.id ? String(a.category.id) : null
+                folderId: a.category?.id ? String(a.category.id) : null,
+                shared: isSharedAsset(a)
             })).filter(Boolean);
             // Las rutas solo se resuelven para los assets que quedan, no para todo el periodo.
             const paths = await mcApiService.resolveFolderPaths(rows.map(r => r.folderId).filter(Boolean), apiConfig);
-            rows.forEach(r => { r.folder = r.folderId ? (paths.get(r.folderId) || 'Carpeta Raíz') : 'Carpeta Raíz'; });
+            rows.forEach(r => {
+                const path = r.folderId ? (paths.get(r.folderId) || '') : '';
+                // Las carpetas de Shared Content son de la BU principal y desde una hija a veces no
+                // se resuelven: se prefija el origen para que se distinga siempre.
+                if (r.shared === 'external') {
+                    r.folder = /^shared/i.test(path) ? path : `Shared Content${path ? ' > ' + path : ''}`;
+                } else {
+                    r.folder = (path || 'Carpeta Raíz') + (r.shared === 'out' ? ' (compartido)' : '');
+                }
+            });
             const notice = items.length > 0 && !items.some(hasOwnerInfo)
                 ? 'La API de contenidos no ha devuelto el usuario que creó o modificó cada asset.' : '';
             return { rows, notice };
@@ -334,8 +361,8 @@ function setNotice(tab, message, isError) {
 function renderTab(tab) {
     const refs = elements.uaTabs?.[tab];
     if (!refs?.tbody) return;
-    const rows = rowsByTab[tab];
-    sorters[tab]?.sort(rows);
+    sorters[tab]?.sort(rowsByTab[tab]);
+    const rows = getVisibleRows(tab);
     if (refs.count) refs.count.textContent = `(${rows.length})`;
     updateDownloadButton();
 
@@ -499,6 +526,7 @@ async function loadJourneyRows(apiConfig, sinceTime) {
                     if (!inRange(date) || !journeyAuditEntryIsUser(entry)) return;
                     const action = String(entry.action || '').toLowerCase();
                     rows.push({
+                        journeyKey: j.key,
                         lastDate: date,
                         action: JOURNEY_ACTION_LABELS[action] || entry.action || '---',
                         name: entry.name || j.name || '---',
@@ -521,6 +549,36 @@ async function loadJourneyRows(apiConfig, sinceTime) {
         ? `No se pudo leer el historial de ${failed} de ${journeys.length} journeys (${firstError.message}).`
         : 'Acciones del historial de Journey Builder (crear, guardar, publicar, detener, eliminar). Pausar y reanudar no quedan registrados.';
     return { rows, notice };
+}
+
+/**
+ * Devuelve las filas que se muestran y descargan de una pestaña, en el orden actual. En Journeys,
+ * salvo que se pida el detalle, se deja una fila por journey: la de la acción más reciente.
+ * @param {string} tab - Clave de la pestaña.
+ * @returns {Array} Filas visibles.
+ */
+function getVisibleRows(tab) {
+    const rows = rowsByTab[tab];
+    if (tab !== 'journeys' || journeysShowAll) return rows;
+    const latest = new Map();
+    rows.forEach(r => {
+        const current = latest.get(r.journeyKey);
+        if (!current || new Date(r.lastDate).getTime() > new Date(current.lastDate).getTime()) latest.set(r.journeyKey, r);
+    });
+    return rows.filter(r => latest.get(r.journeyKey) === r);
+}
+
+/** Alterna en Journeys entre la última acción por journey y el detalle de todas las acciones. */
+function toggleJourneysDetail() {
+    journeysShowAll = !journeysShowAll;
+    updateJourneysDetailButton();
+    renderTab('journeys');
+}
+
+/** Ajusta el texto del botón de Journeys a la vista que se mostraría al pulsarlo. */
+function updateJourneysDetailButton() {
+    const btn = elements.uaTabs?.journeys?.detailBtn;
+    if (btn) btn.textContent = journeysShowAll ? 'Ver última acción por journey' : 'Ver todas las acciones';
 }
 
 // ============================================================
@@ -622,7 +680,7 @@ function buildTabExport(tab) {
     const button = Array.from(elements.uaTabButtons || []).find(b => b.dataset.tab === TAB_PANELS[tab]);
     const title = (button?.firstChild?.textContent || tab).trim();
     const headers = Array.from(document.querySelectorAll(`${TABLE_IDS[tab]} thead th`)).map(th => th.textContent.trim());
-    const rows = rowsByTab[tab].map(r => COLUMNS[tab].map(([key, isDate]) => isDate ? formatDate(r[key]) : (r[key] ?? '')));
+    const rows = getVisibleRows(tab).map(r => COLUMNS[tab].map(([key, isDate]) => isDate ? formatDate(r[key]) : (r[key] ?? '')));
     return { title, headers, rows };
 }
 
