@@ -595,6 +595,7 @@ export function init() {
             count: document.getElementById('uaCountDes')
         },
         journeys: {
+            detailBtn: document.getElementById('uaJourneysDetailBtn'),
             tbody: document.getElementById('uaTbodyJourneys'),
             notice: document.getElementById('uaNoticeJourneys'),
             count: document.getElementById('uaCountJourneys')

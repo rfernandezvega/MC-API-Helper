@@ -1,7 +1,8 @@
 // Fichero: src/renderer/components/audit/audit-data-extensions.js
 // Descripción: Pestaña "Data Extensions" de la auditoría. No llama a la API: analiza el JSON
 // extraído desde Contact Builder (script copiable de la pantalla de opciones): descripciones,
-// sendable/testable, retención, volumetría, DEs vacías/test y carpetas con muchas DEs.
+// sendable/testable, retención, volumetría, DEs vacías/test, carpetas con muchas DEs y origen
+// (propias, compartidas o sincronizadas).
 // Patrón: import directo de audit-ui/audit-state (ver nota en audit-users.js).
 
 import {
@@ -39,9 +40,13 @@ export async function auditDataExtensions(jsonText) {
         return;
     }
 
-    // Excluir DEs compartidas (shared) — no tienen folderPath propio o están en /Shared
-    const ownDes = des.filter(d => !d.folderPath?.toLowerCase().includes('shared'));
+    // Se analizan todas las DEs del JSON. Los JSON generados antes de que el script marcara el
+    // origen (rootType) solo contenían las propias.
+    const ownDes = des;
     const total  = ownDes.length;
+    const originOf = d => d.rootType === 'shared' ? 'shared'
+        : (d.rootType === 'synchronized' || d.rootType === 'salesforce') ? 'synced' : 'own';
+    const originCounts = { own: 0, shared: 0, synced: 0 };
 
     // Métricas
     let noDescCount   = 0;
@@ -67,6 +72,9 @@ export async function auditDataExtensions(jsonText) {
     registerDrill('de_empty',        'DEs sin registros (vacías)',          ['Nombre', 'Key', 'Carpeta', 'Creado por']);
     registerDrill('de_test_name',    'DEs con nombre de prueba/test',       ['Nombre', 'Key', 'Carpeta', 'Filas', 'Creado por']);
     registerDrill('de_no_desc_users','Sin descripción — por propietario',  ['Nombre', 'Key', 'Carpeta']);
+    registerDrill('de_origin_own',   'DEs propias de la BU',               ['Nombre', 'Key', 'Carpeta', 'Filas', 'Creado por']);
+    registerDrill('de_origin_shared','DEs compartidas (Shared)',           ['Nombre', 'Key', 'Carpeta', 'Filas', 'Creado por']);
+    registerDrill('de_origin_synced','DEs sincronizadas / de Salesforce',  ['Nombre', 'Key', 'Carpeta', 'Filas', 'Creado por']);
 
     ownDes.forEach(d => {
         const folder     = d.folderPath || 'Sin carpeta';
@@ -77,6 +85,10 @@ export async function auditDataExtensions(jsonText) {
         const modifiedBy = d.modifiedByName || 'Sin propietario';
 
         addDrillRow('de_total', [d.name, d.key, folder, rows, fields, d.isSendable?'Sí':'No', d.isTestable?'Sí':'No', d.description||'---', createdBy]);
+
+        const origin = originOf(d);
+        originCounts[origin]++;
+        addDrillRow(`de_origin_${origin}`, [d.name, d.key, folder, rows, createdBy]);
 
         folderCounts[folder] = (folderCounts[folder] || 0) + 1;
         totalFields += fields;
@@ -183,7 +195,7 @@ export async function auditDataExtensions(jsonText) {
     }));
 
     const kpis = [
-        { value: total,          label: 'Total DEs (propias)', color: AUDIT_PALETTE.blue,   drillKey: 'de_total' },
+        { value: total,          label: 'Total DEs',           color: AUDIT_PALETTE.blue,   drillKey: 'de_total' },
         { value: noDescCount,    label: 'Sin descripción',     color: noDescPct > 50 ? AUDIT_PALETTE.red : AUDIT_PALETTE.orange, drillKey: 'de_no_desc' },
         { value: sendableCount,  label: 'Sendable',            color: AUDIT_PALETTE.green,  drillKey: 'de_sendable' },
         { value: testableCount,  label: 'Testable',            color: AUDIT_PALETTE.teal,   drillKey: 'de_testable' },
@@ -194,7 +206,12 @@ export async function auditDataExtensions(jsonText) {
     ];
 
     const cards = [
-        { title: 'Descripción', help: 'Presencia de descripción en las Data Extensions propias.', bars: [
+        { title: 'Origen', help: 'Propias de la BU, compartidas (Shared Data Extensions, viven en la BU principal) y sincronizadas o de Salesforce.', bars: [
+            { label: 'Propias',                    value: originCounts.own,    total, color: AUDIT_PALETTE.blue, drillKey: 'de_origin_own' },
+            { label: 'Compartidas',                value: originCounts.shared, total, color: AUDIT_PALETTE.teal, drillKey: 'de_origin_shared' },
+            { label: 'Sincronizadas / Salesforce', value: originCounts.synced, total, color: AUDIT_PALETTE.gray, drillKey: 'de_origin_synced' },
+        ]},
+        { title: 'Descripción', help: 'Presencia de descripción en las Data Extensions.', bars: [
             { label: 'Con descripción', value: total - noDescCount, total, color: AUDIT_PALETTE.green, drillKey: 'de_total' },
             { label: 'Sin descripción', value: noDescCount,         total, color: AUDIT_PALETTE.red,   drillKey: 'de_no_desc' },
         ]},

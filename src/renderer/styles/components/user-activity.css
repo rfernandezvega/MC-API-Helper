@@ -41,6 +41,16 @@
     color: #8a5a00;
     flex-shrink: 0;
 }
+/* Fila con el aviso de la pestaña y sus botones propios a la derecha. */
+.ua-tab-toolbar {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+.ua-tab-toolbar .ua-notice { flex: 1; margin-bottom: 0; }
+.ua-toolbar-btn { margin-left: auto; white-space: nowrap; }
 .ua-notice.ua-notice-error { background: #fdecea; color: #b3261e; }
 :root[data-theme="dark"] .ua-notice { background: #3d2f10; color: #f0c066; }
 :root[data-theme="dark"] .ua-notice.ua-notice-error { background: #3d1f1c; color: #f0938c; }

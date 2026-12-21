@@ -1,7 +1,7 @@
 // ===================================================================
 // Fichero: de-extraction-script.js
 // Descripción: Script de consola que extrae las Data Extensions desde Contact Builder con la
-// sesión del navegador. Lo usan la auditoría (todas las DEs) y la actividad de usuario (solo las
+// sesión del navegador: propias, compartidas (Shared), sincronizadas y de Salesforce. Lo usan la auditoría (todas las DEs) y la actividad de usuario (solo las
 // creadas o modificadas por un usuario): la API con token no devuelve el autor de las DEs.
 // ===================================================================
 
@@ -49,7 +49,10 @@ export function buildDeExtractionScript(stackKey, userName = null) {
             }
         }
 
-        async function processFolder(folderId, folderName) {
+        // Raíces de Contact Builder que se recorren y origen con el que se marca cada DE.
+        const ROOT_TYPES = { dataextension: 'own', shared_data: 'shared', synchronizeddataextension: 'synchronized', salesforcedataextension: 'salesforce' };
+
+        async function processFolder(folderId, folderName, rootType) {
             console.log('Procesando:', folderName);
             let page = 1, pageSize = 200, hasMore = true;
             while (hasMore) {
@@ -64,6 +67,7 @@ export function buildDeExtractionScript(stackKey, userName = null) {
                             description: item.description,
                             categoryId: item.categoryId,
                             folderPath: folderName,
+                            rootType: rootType,
                             isSendable: item.isSendable,
                             isTestable: item.isTestable,
                             createdByName: item.createdByName,
@@ -82,7 +86,7 @@ export function buildDeExtractionScript(stackKey, userName = null) {
             const children = await fetchApi(childrenUrl);
             if (children && children.entry) {
                 for (const child of children.entry) {
-                    await processFolder(child.id, \`\${folderName} > \${child.name}\`);
+                    await processFolder(child.id, \`\${folderName} > \${child.name}\`, rootType);
                 }
             }
         }
@@ -91,9 +95,9 @@ export function buildDeExtractionScript(stackKey, userName = null) {
         const root = await fetchApi(rootUrl);
 
         if (root && root.entry) {
-            const deRoot = root.entry.find(f => f.type === 'dataextension');
-            if (deRoot) {
-                await processFolder(deRoot.id, deRoot.name);
+            const roots = root.entry.filter(f => ROOT_TYPES[f.type]);
+            if (roots.length > 0) {
+                for (const r of roots) await processFolder(r.id, r.name, ROOT_TYPES[r.type]);
                 const json = JSON.stringify(allDEs, null, 2);
 
                 const modal = document.createElement('div');

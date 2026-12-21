@@ -308,10 +308,11 @@ export async function searchContentAssets(searchValue, apiConfig, searchType = '
 }
 
 /** Campos ligeros que bastan para listar la actividad de un usuario sobre los contenidos. */
-const USER_ACTIVITY_ASSET_FIELDS = ["id", "name", "customerKey", "assetType", "category", "createdBy", "modifiedBy", "createdDate", "modifiedDate"];
+const USER_ACTIVITY_ASSET_FIELDS = ["id", "name", "customerKey", "assetType", "category", "createdBy", "modifiedBy", "createdDate", "modifiedDate", "memberId", "sharingProperties"];
 
 /**
- * Busca los contenidos de la BU activa que un usuario ha creado o modificado desde una fecha.
+ * Busca los contenidos de la BU activa y de Shared Content (scope=ours,shared) que un usuario ha
+ * creado o modificado desde una fecha.
  * Primero pide a la API el filtro por usuario (createdBy.id / modifiedBy.id). Si la API lo rechaza
  * o no devuelve nada, repite la búsqueda solo por fecha y deja el filtro por usuario al llamador,
  * porque no está garantizado que el id de usuario del asset coincida con el de AccountUser.
@@ -338,7 +339,7 @@ export async function searchAssetsByUser(userId, sinceIso, apiConfig) {
     try {
         if (!isNaN(numericId)) {
             try {
-                const items = await executePaginatedQuery(userQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500);
+                const items = await executePaginatedQuery(userQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500, 'ours,shared');
                 if (items.length > 0) {
                     logger.logMessage(`Contenidos: la API devolvió ${items.length} asset(s) filtrados por usuario.`);
                     return { items, serverFiltered: true };
@@ -348,7 +349,7 @@ export async function searchAssetsByUser(userId, sinceIso, apiConfig) {
                 logger.logMessage(`Contenidos: la API no acepta el filtro por usuario (${error.message}); se repite la búsqueda solo por fecha.`);
             }
         }
-        const items = await executePaginatedQuery(dateQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500);
+        const items = await executePaginatedQuery(dateQuery, apiConfig, USER_ACTIVITY_ASSET_FIELDS, 500, 'ours,shared');
         logger.logMessage(`Contenidos: ${items.length} asset(s) modificados en el periodo; se filtran por usuario en la aplicación.`);
         return { items, serverFiltered: false };
     } finally {
